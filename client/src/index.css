@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-deep-slate: #0F172A;
+  --color-slate-border: #1E293B;
+  --color-electric-cyan: #06B6D4;
+  --color-on-electric-cyan: #001F26;
+  --color-success: #10B981;
+  --color-on-success: #002418;
+  --color-warning: #F59E0B;
+  --color-on-warning: #271700;
+  --color-error: #EF4444;
+  --color-on-error: #1C1C1C;
+  --color-dark-primary: #06B6D4;
+  --color-dark-on-primary: #001F26;
+  --color-dark-primary-container: #004E5C;
+  --color-dark-on-primary-container: #ACEDFF;
+  --color-dark-secondary: #A1CEDB;
+  --color-dark-on-secondary: #003640;
+  --color-dark-secondary-container: #1E4D58;
+  --color-dark-on-secondary-container: #D8F6FF;
+  --color-dark-background: #0F172A;
+  --color-dark-on-background: #F1F5F9;
+  --color-dark-surface: #0F172A;
+  --color-dark-surface-dim: #090F1D;
+  --color-dark-surface-container-lowest: #080D1A;
+  --color-dark-surface-container-low: #131C31;
+  --color-dark-surface-container: #172138;
+  --color-dark-surface-container-high: #1E293B;
+  --color-dark-surface-container-highest: #283548;
+  --color-dark-on-surface: #F1F5F9;
+  --color-dark-on-surface-variant: #94A3B8;
+  --color-dark-outline: #475569;
+  --color-dark-outline-variant: #1E293B;
+  --color-dark-inverse-surface: #F1F5F9;
+  --color-dark-inverse-on-surface: #0F172A;
+
+  --font-display: "Wix Madefor Display", sans-serif;
+  --font-headline: "Wix Madefor Display", sans-serif;
+  --font-title: "Instrument Sans", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Spline Sans Mono", monospace;
+}
+
+.cad-grid-bg {
+  background-color: #080D1A;
+  background-image:
+    linear-gradient(to right, rgba(30, 41, 59, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.55) 1px, transparent 1px),
+    linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: center center;
+}
+
+.cad-grid-subtle {
+  background-color: #080D1A;
+  background-image:
+    linear-gradient(to right, rgba(30, 41, 59, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.45) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}

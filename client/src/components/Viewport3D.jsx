@@ -1,0 +1,555 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildResidenceModel } from '../three/buildResidenceModel';
+
+const _targetPos = new THREE.Vector3();
+const _targetLook = new THREE.Vector3();
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+
+function getCameraPresetForState(mode, room) {
+  const rx = room.center3D[0];
+  const rz = room.center3D[2];
+
+  if (mode === 'walk') {
+    const eyeY = room.floor === 'upper' ? 16.1 : 6.1;
+    switch (room.id) {
+      case 'living':
+        return { pos: [-15.5, eyeY, 10.5], look: [-6, eyeY - 0.5, -2] };
+      case 'kitchen':
+        return { pos: [-15.5, eyeY, -8.0], look: [-6, eyeY - 0.6, -12.5] };
+      case 'porch':
+        return { pos: [11, eyeY - 0.2, 14.5], look: [10, eyeY - 0.2, 5.5] };
+      case 'bed3':
+        return { pos: [6.0, eyeY, -4.5], look: [13.5, eyeY - 0.6, -11.5] };
+      case 'master':
+        return { pos: [-14.0, eyeY, 5.5], look: [-6.0, eyeY - 0.5, -1.5] };
+      case 'bed2':
+        return { pos: [5.5, eyeY, -1.5], look: [12.0, eyeY - 0.5, -9.0] };
+      case 'baths':
+      default:
+        return { pos: [5.5, eyeY, 3.0], look: [14.0, eyeY - 0.5, 3.0] };
+    }
+  }
+
+  if (mode === 'dollhouse') {
+    return {
+      pos: [rx * 0.35 + 24, 36, rz * 0.35 + 28],
+      look: [rx * 0.45, 5.5, rz * 0.45],
+    };
+  }
+
+  const signX = rx >= 0 ? 1 : -1;
+  return {
+    pos: [signX * 32 + rx * 0.25, 24, 38 + rz * 0.15],
+    look: [rx * 0.28, 7.5, rz * 0.25],
+  };
+}
+
+export function Viewport3D({
+  mode,
+  selectedRoomId,
+  rooms,
+  exteriorHex,
+  interiorHex,
+  roofHex,
+  floorTexture,
+  onSelectRoom,
+}) {
+  const mountRef = useRef(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+
+  const modelRef = useRef(null);
+  const requestRenderRef = useRef(() => {});
+  const cameraTransitionRef = useRef({
+    active: false,
+    pos: new THREE.Vector3(32, 24, 38),
+    look: new THREE.Vector3(0, 7.5, 0),
+  });
+  const modeRef = useRef(mode);
+  const onSelectRoomRef = useRef(onSelectRoom);
+  const interiorLightRef = useRef(null);
+  const upperLightRef = useRef(null);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    onSelectRoomRef.current = onSelectRoom;
+  }, [onSelectRoom]);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return undefined;
+
+    let disposed = false;
+    let frameId = 0;
+    let renderer = null;
+
+    const isSoftwareGl = (() => {
+      try {
+        const probe = document.createElement('canvas').getContext('webgl2');
+        if (!probe) return true;
+        const ext = probe.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+        const gpu = String(probe.getParameter(param));
+        probe.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
+    })();
+
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return undefined;
+    }
+
+    const canvas = renderer.domElement;
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+
+    const handleContextLost = (e) => {
+      e.preventDefault();
+      setWebglUnavailable(true);
+    };
+    const handleContextRestored = () => {
+      setWebglUnavailable(false);
+      requestRenderRef.current();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored);
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x000000, 0);
+
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    renderer.setSize(width, height, false);
+    container.appendChild(canvas);
+
+    const scene = new THREE.Scene();
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmremGenerator.dispose();
+
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.25, 400);
+    camera.position.set(32, 24, 38);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 2;
+    controls.maxDistance = 95;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.target.set(0, 7.5, 0);
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.95);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.0);
+    keyLight.position.set(34, 48, 30);
+    keyLight.castShadow = !isSoftwareGl;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 5;
+    keyLight.shadow.camera.far = 140;
+    const d = 36;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.02;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.7);
+    rimLight.position.set(-32, 24, -36);
+    scene.add(rimLight);
+
+    const interiorLight = new THREE.PointLight(0xfef3c7, 22, 48, 1.4);
+    interiorLight.position.set(-8, 8.2, 2);
+    scene.add(interiorLight);
+    interiorLightRef.current = interiorLight;
+
+    const upperLight = new THREE.PointLight(0xfef3c7, 16, 42, 1.4);
+    upperLight.position.set(-4, 17.8, -2);
+    scene.add(upperLight);
+    upperLightRef.current = upperLight;
+
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const model = buildResidenceModel(isSoftwareGl, maxAnisotropy, rooms);
+    model.setExteriorColor(exteriorHex);
+    model.setInteriorColor(interiorHex);
+    model.setRoofColor(roofHex);
+    model.setFloorTexture(floorTexture);
+    model.setSelectedRoom(selectedRoomId, rooms);
+    model.setModeAppearance(mode);
+    scene.add(model.root);
+    modelRef.current = model;
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    let renderBusy = false;
+    let renderDirty = false;
+    let lastTime = performance.now();
+
+    const afterDraw = (cb) => {
+      if (!renderer) return;
+      const gl = renderer.getContext();
+      if (typeof gl.fenceSync !== 'function') {
+        frameId = window.setTimeout(cb, 80);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) return;
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          frameId = window.setTimeout(cb, 80);
+        }
+      };
+      frameId = window.setTimeout(poll, 5);
+    };
+
+    const requestRender = () => {
+      if (disposed) return;
+      if (renderBusy) {
+        renderDirty = true;
+        return;
+      }
+      renderBusy = true;
+      frameId = requestAnimationFrame(() => {
+        if (disposed || !renderer) return;
+        renderDirty = false;
+
+        const now = performance.now();
+        const dt = Math.min((now - lastTime) / 1000, 0.08);
+        lastTime = now;
+
+        const tr = cameraTransitionRef.current;
+        if (tr.active) {
+          const lambda = isSoftwareGl ? 18 : 7.5;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, tr.pos.x, lambda, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, tr.pos.y, lambda, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, tr.pos.z, lambda, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, tr.look.x, lambda, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, tr.look.y, lambda, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, tr.look.z, lambda, dt);
+
+          const distPos = camera.position.distanceTo(tr.pos);
+          const distLook = controls.target.distanceTo(tr.look);
+          if (distPos < 0.08 && distLook < 0.08) {
+            camera.position.copy(tr.pos);
+            controls.target.copy(tr.look);
+            tr.active = false;
+          } else {
+            renderDirty = true;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        const done = () => {
+          renderBusy = false;
+          if (renderDirty && !disposed) {
+            requestRender();
+          }
+        };
+
+        if (isSoftwareGl) {
+          afterDraw(done);
+        } else {
+          done();
+        }
+      });
+    };
+
+    requestRenderRef.current = requestRender;
+
+    controls.addEventListener('start', () => {
+      cameraTransitionRef.current.active = false;
+    });
+    controls.addEventListener('change', () => {
+      requestRender();
+    });
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.layers.set(1);
+    const pointerNdc = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+
+    const onPointerDown = (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    };
+
+    const onPointerUp = (e) => {
+      if (modeRef.current === 'walk') return;
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (moved > 5) return;
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(model.clickTargets, false);
+      if (hits.length > 0) {
+        const roomId = hits[0].object.userData.roomId;
+        if (roomId) {
+          onSelectRoomRef.current(roomId);
+        }
+      }
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerup', onPointerUp);
+
+    const onKeyDown = (e) => {
+      if (modeRef.current !== 'walk') return;
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+        return;
+      }
+      const step = 1.2;
+      camera.getWorldDirection(_forward);
+      _forward.y = 0;
+      if (_forward.lengthSq() < 0.0001) return;
+      _forward.normalize();
+      _right.crossVectors(_forward, _up).normalize();
+
+      let moved = false;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+        _targetPos.copy(_forward).multiplyScalar(step);
+        moved = true;
+      } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        _targetPos.copy(_forward).multiplyScalar(-step);
+        moved = true;
+      } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        _targetPos.copy(_right).multiplyScalar(step);
+        moved = true;
+      } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        _targetPos.copy(_right).multiplyScalar(-step);
+        moved = true;
+      }
+
+      if (moved) {
+        cameraTransitionRef.current.active = false;
+        const nextX = THREE.MathUtils.clamp(camera.position.x + _targetPos.x, -18, 18);
+        const nextZ = THREE.MathUtils.clamp(camera.position.z + _targetPos.z, -14, 15);
+        const dx = nextX - camera.position.x;
+        const dz = nextZ - camera.position.z;
+        camera.position.x = nextX;
+        camera.position.z = nextZ;
+        controls.target.x += dx;
+        controls.target.z += dz;
+        requestRender();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            if (!renderer || disposed) return;
+            for (const entry of entries) {
+              const w = Math.max(1, Math.floor(entry.contentRect.width));
+              const h = Math.max(1, Math.floor(entry.contentRect.height));
+              camera.aspect = w / h;
+              camera.updateProjectionMatrix();
+              renderer.setSize(w, h, false);
+              requestRender();
+            }
+          })
+        : null;
+    resizeObserver?.observe(container);
+
+    requestRender();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
+      resizeObserver?.disconnect();
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      window.removeEventListener('keydown', onKeyDown);
+      controls.dispose();
+      model.dispose();
+      envTex.dispose();
+      renderer?.dispose();
+      if (canvas.parentElement === container) {
+        container.removeChild(canvas);
+      }
+      modelRef.current = null;
+    };
+    // Initial scene setup runs once on mount; material and mode updates run in separate effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+    model.setExteriorColor(exteriorHex);
+    requestRenderRef.current();
+  }, [exteriorHex]);
+
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+    model.setInteriorColor(interiorHex);
+    requestRenderRef.current();
+  }, [interiorHex]);
+
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+    model.setRoofColor(roofHex);
+    requestRenderRef.current();
+  }, [roofHex]);
+
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+    model.setFloorTexture(floorTexture);
+    requestRenderRef.current();
+  }, [floorTexture]);
+
+  useEffect(() => {
+    const model = modelRef.current;
+    if (!model) return;
+
+    model.setModeAppearance(mode);
+    model.setSelectedRoom(selectedRoomId, rooms);
+
+    if (interiorLightRef.current && upperLightRef.current) {
+      const boost = mode === 'walk' || mode === 'dollhouse' ? 1.45 : 1.0;
+      interiorLightRef.current.intensity = 22 * boost;
+      upperLightRef.current.intensity = 16 * boost;
+    }
+
+    const activeRoom = rooms.find((r) => r.id === selectedRoomId) ?? rooms[0];
+    if (activeRoom && mode !== 'blueprint') {
+      const preset = getCameraPresetForState(mode, activeRoom);
+      _targetPos.set(...preset.pos);
+      _targetLook.set(...preset.look);
+      cameraTransitionRef.current.pos.copy(_targetPos);
+      cameraTransitionRef.current.look.copy(_targetLook);
+      cameraTransitionRef.current.active = true;
+    }
+
+    requestRenderRef.current();
+  }, [mode, selectedRoomId, rooms]);
+
+  if (webglUnavailable) {
+    const patternUrl = `url(#fallback-tex-${floorTexture})`;
+    return (
+      <div className="w-full h-full flex items-center justify-center p-6 pt-16 pb-20">
+        <svg
+          viewBox="0 0 680 460"
+          className="w-full max-w-2xl h-auto"
+          role="img"
+          aria-label="Interactive architectural model viewport"
+        >
+          <defs>
+            <pattern id="fallback-tex-wood" width="20" height="8" patternUnits="userSpaceOnUse">
+              <rect width="20" height="8" fill="#5C3D28" />
+              <line x1="0" y1="4" x2="20" y2="4" stroke="#3E2718" strokeWidth="0.8" />
+              <line x1="10" y1="0" x2="10" y2="4" stroke="#3E2718" strokeWidth="0.8" />
+            </pattern>
+            <pattern id="fallback-tex-tile" width="16" height="16" patternUnits="userSpaceOnUse">
+              <rect width="16" height="16" fill="#CBD5E1" />
+              <path d="M 16 0 L 0 0 0 16" fill="none" stroke="#94A3B8" strokeWidth="0.8" />
+            </pattern>
+            <pattern id="fallback-tex-granite" width="12" height="12" patternUnits="userSpaceOnUse">
+              <rect width="12" height="12" fill="#334155" />
+              <circle cx="3" cy="3" r="0.8" fill="#64748B" />
+              <circle cx="9" cy="8" r="0.9" fill="#1E293B" />
+            </pattern>
+          </defs>
+          {mode === 'walk' ? (
+            <g>
+              <polygon points="80,50 600,50 480,140 200,140" fill="#0F172A" stroke="#1E293B" strokeWidth="1.5" />
+              <polygon points="80,50 200,140 200,320 80,410" fill={interiorHex} stroke="#06B6D4" strokeWidth="1.2" />
+              <polygon points="600,50 480,140 480,320 600,410" fill="#CBD5E1" stroke="#06B6D4" strokeWidth="1.2" />
+              <rect x="200" y="140" width="280" height="180" fill={interiorHex} stroke="#1E293B" strokeWidth="1.5" />
+              <polygon points="200,320 480,320 600,410 80,410" fill={patternUrl} stroke="#06B6D4" strokeWidth="1.5" />
+              <rect x="240" y="165" width="200" height="105" fill="rgba(6, 182, 212, 0.22)" stroke="#06B6D4" strokeWidth="1.5" />
+              <text x="340" y="295" textAnchor="middle" fill="#0F172A" fontFamily="Spline Sans Mono, monospace" fontSize="11">
+                {`EYE-LEVEL VIEW · 5' 6" CAMERA`}
+              </text>
+            </g>
+          ) : (
+            <g>
+              <polygon points="340,400 590,280 340,160 90,280" fill="rgba(15, 23, 42, 0.8)" stroke="#334155" strokeWidth="1.5" strokeDasharray="5 4" />
+              <polygon points="340,375 535,280 340,185 145,280" fill={patternUrl} stroke="#06B6D4" strokeWidth="1.5" />
+              <polygon points="145,280 340,375 340,285 145,190" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+              <polygon points="340,375 535,280 535,190 340,285" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+              <polygon points="250,235 430,322 430,252 250,165" fill={interiorHex} stroke="#475569" strokeWidth="1" />
+              <polygon points="180,255 245,286 245,232 180,201" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
+              <polygon points="375,320 455,281 455,227 375,266" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
+              <g style={{ opacity: mode === 'dollhouse' ? 0.45 : 1 }}>
+                <polygon points="165,198 340,283 340,205 165,120" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+                <polygon points="340,283 515,198 515,120 340,205" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+                <polygon points="390,224 475,183 475,139 390,180" fill="rgba(6, 182, 212, 0.3)" stroke="#06B6D4" strokeWidth="1.2" />
+              </g>
+              {mode !== 'dollhouse' && (
+                <g>
+                  <polygon points="340,205 525,115 340,40 155,115" fill={roofHex} stroke="#06B6D4" strokeWidth="2" />
+                  <line x1="340" y1="40" x2="340" y2="205" stroke="rgba(6, 182, 212, 0.4)" strokeWidth="1" strokeDasharray="4 3" />
+                </g>
+              )}
+              <line x1="145" y1="395" x2="340" y2="435" stroke="#06B6D4" strokeWidth="1" />
+              <text x="235" y="428" textAnchor="middle" fill="#06B6D4" fontFamily="Spline Sans Mono, monospace" fontSize="11">
+                40.0 ft FRONTAGE
+              </text>
+            </g>
+          )}
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full h-full min-h-[420px]">
+      <div
+        ref={mountRef}
+        className="w-full h-full cursor-grab active:cursor-grabbing"
+        aria-label="Interactive 3D architectural model viewport"
+      />
+      {mode === 'walk' && (
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0F172A]/90 border border-[#1E293B] font-mono text-[11px] text-[#94A3B8] whitespace-nowrap">
+          {`EYE-LEVEL VIEW · 5' 6" CAMERA · Drag to look · WASD to step`}
+        </div>
+      )}
+    </div>
+  );
+}

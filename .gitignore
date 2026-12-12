@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+
+# Build outputs
+dist/
+client/dist/
+build/
+
+# Logs & test artifacts
+*.log
+npm-debug.log*
+coverage/
+.vitest/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# UI reference prototypes (not part of app build)
+stitch-reference/
