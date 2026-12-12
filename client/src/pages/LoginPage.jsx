@@ -12,10 +12,11 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { getRedirectPathForRole, useAuth } from '../context/authUtils';
 
 const ROLE_OPTIONS = [
   {
-    id: 'homeowner',
+    id: 'user',
     label: 'Homeowner',
     subtitle: 'Create plans, edit 2D/3D views, submit for review',
     icon: User,
@@ -29,23 +30,23 @@ const ROLE_OPTIONS = [
   {
     id: 'admin',
     label: 'Admin',
-    subtitle: 'Approve architects, manage presets & user accounts',
+    subtitle: 'Verify architects, manage presets & oversee platform',
     icon: ShieldCheck,
   },
 ];
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { login, register, loading } = useAuth();
   const [mode, setMode] = useState('login');
-  const [role, setRole] = useState('homeowner');
+  const [role, setRole] = useState('user');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [licenseId, setLicenseId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setNotice('');
@@ -61,50 +62,49 @@ export default function LoginPage() {
     }
 
     if (mode === 'register' && role === 'admin') {
-      setError('Admin accounts are provisioned by the system seed and cannot self-register.');
-      return;
-    }
-
-    if (mode === 'register' && role === 'architect') {
-      setNotice(
-        'Architect account registered in pending status. An Admin must approve your license before review access is enabled.',
-      );
+      setError('Admin accounts are seeded in the database and cannot self-register.');
       return;
     }
 
     try {
-      localStorage.setItem(
-        'archgen3d_session_preview',
-        JSON.stringify({
-          role,
+      if (mode === 'login') {
+        const data = await login({ email: email.trim(), password });
+        navigate(getRedirectPathForRole(data.user.role), { replace: true });
+      } else {
+        const data = await register({
+          full_name: name.trim(),
           email: email.trim(),
-          name: name.trim() || email.split('@')[0],
-        }),
-      );
-    } catch {
-      // Ignore storage errors
-    }
-
-    if (role === 'homeowner') {
-      navigate('/wizard');
-    } else {
-      navigate('/admin');
+          password,
+          role,
+        });
+        if (data.token && data.user) {
+          navigate(getRedirectPathForRole(data.user.role), { replace: true });
+        } else {
+          setNotice(
+            data.message ||
+              'Architect account created and pending admin verification before sign-in.',
+          );
+          setPassword('');
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed.');
     }
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0F172A] text-[#F1F5F9] font-body antialiased">
-      <header className="h-14 shrink-0 bg-[#131C31] border-b border-[#1E293B] px-5 flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 bg-dark-surface-container-low border-b border-[#1E293B] px-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded bg-[#004E5C] border border-[#06B6D4] flex items-center justify-center text-[#06B6D4]">
+          <div className="w-8 h-8 rounded bg-dark-primary-container border border-[#06B6D4] flex items-center justify-center text-[#06B6D4]">
             <Box className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span className="font-headline text-[18px] leading-[24px] font-semibold text-[#F1F5F9] tracking-tight">
+          <span className="font-headline text-[18px] leading-6 font-semibold text-[#F1F5F9] tracking-tight">
             ArchGen 3D
           </span>
         </div>
 
-        <span className="font-mono text-[12px] text-[#94A3B8]">
+        <span className="font-mono text-[12px] text-dark-on-surface-variant">
           CAD Studio · v1.0
         </span>
       </header>
@@ -113,20 +113,20 @@ export default function LoginPage() {
         {/* Left CAD Architectural Hero Panel */}
         <section className="hidden lg:flex flex-col justify-between cad-grid-bg border-r border-[#1E293B] p-8 relative overflow-hidden">
           <div className="flex flex-col gap-3 max-w-lg z-10">
-            <span className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-[#004E5C] border border-[#06B6D4] text-[#ACEDFF] font-mono text-[11px]">
+            <span className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-dark-primary-container border border-[#06B6D4] text-dark-on-primary-container font-mono text-[11px]">
               <HardHat className="w-3.5 h-3.5" aria-hidden="true" />
               RULE-BASED PARAMETRIC STUDIO
             </span>
-            <h1 className="font-display text-[36px] leading-[42px] font-bold tracking-[-0.5px] text-[#F1F5F9]">
+            <h1 className="font-display text-[36px] leading-10.5 font-bold tracking-[-0.5px] text-[#F1F5F9]">
               Rectangular Floor Plans &amp; Interactive 3D Massing.
             </h1>
-            <p className="font-body text-[14px] leading-[22px] text-[#94A3B8]">
+            <p className="font-body text-[14px] leading-5.5 text-dark-on-surface-variant">
               Answer simple plot and room questions, refine your 2D SVG blueprint with instant geometry checks, inspect 3D rooms, and collaborate with verified architects.
             </p>
           </div>
 
           <div className="my-6 max-w-lg w-full z-10">
-            <div className="rounded-md bg-[#131C31]/90 border border-[#1E293B] p-4">
+            <div className="rounded-md bg-dark-surface-container-low/90 border border-[#1E293B] p-4">
               <svg
                 viewBox="0 0 420 200"
                 className="w-full h-auto"
@@ -247,17 +247,17 @@ export default function LoginPage() {
 
         {/* Right Auth Panel */}
         <section className="flex items-center justify-center p-5 sm:p-8 bg-[#0F172A]">
-          <div className="w-full max-w-md rounded-md bg-[#131C31] border border-[#1E293B] p-6 flex flex-col gap-5">
+          <div className="w-full max-w-md rounded-md bg-dark-surface-container-low border border-[#1E293B] p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-headline text-[24px] leading-[30px] font-semibold text-[#F1F5F9]">
+                <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
                   {mode === 'login' ? 'Studio Sign In' : 'Create Studio Account'}
                 </h2>
-                <p className="font-body text-[12px] text-[#94A3B8] mt-1">
+                <p className="font-body text-[12px] text-dark-on-surface-variant mt-1">
                   Select your workspace role to continue.
                 </p>
               </div>
-              <div className="inline-flex rounded bg-[#080D1A] border border-[#1E293B] p-1">
+              <div className="inline-flex rounded bg-dark-surface-container-lowest border border-[#1E293B] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -268,7 +268,7 @@ export default function LoginPage() {
                   className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors cursor-pointer ${
                     mode === 'login'
                       ? 'bg-[#06B6D4] text-[#001F26]'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                      : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
                   }`}
                 >
                   Sign In
@@ -283,7 +283,7 @@ export default function LoginPage() {
                   className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors cursor-pointer ${
                     mode === 'register'
                       ? 'bg-[#06B6D4] text-[#001F26]'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                      : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
                   }`}
                 >
                   Register
@@ -293,7 +293,7 @@ export default function LoginPage() {
 
             {/* Role Selector */}
             <div className="flex flex-col gap-2">
-              <span className="font-label text-[12px] font-medium text-[#94A3B8]">
+              <span className="font-label text-[12px] font-medium text-dark-on-surface-variant">
                 Workspace Role
               </span>
               <div role="radiogroup" aria-label="Select role" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -309,8 +309,8 @@ export default function LoginPage() {
                       onClick={() => setRole(opt.id)}
                       className={`rounded-md p-2.5 border text-left flex flex-col gap-1 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#004E5C] border-[#06B6D4] text-[#ACEDFF]'
-                          : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4] hover:text-[#F1F5F9]'
+                          ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                          : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -320,7 +320,7 @@ export default function LoginPage() {
                       <span className="font-title text-[13px] font-semibold text-[#F1F5F9]">
                         {opt.label}
                       </span>
-                      <span className="font-body text-[11px] leading-[14px] text-[#94A3B8]">
+                      <span className="font-body text-[11px] leading-3.5 text-dark-on-surface-variant">
                         {opt.subtitle}
                       </span>
                     </button>
@@ -332,120 +332,87 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               {mode === 'register' && (
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium text-[#94A3B8]">
+                  <span className="font-label text-[12px] font-medium text-dark-on-surface-variant">
                     Full Name
                   </span>
                   <div className="relative">
-                    <User className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <User className="w-4 h-4 text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Ananya Nair"
-                      className="w-full rounded bg-[#080D1A] border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                      className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                     />
                   </div>
                 </label>
               )}
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium text-[#94A3B8]">
+                <span className="font-label text-[12px] font-medium text-dark-on-surface-variant">
                   Email Address
                 </span>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <Mail className="w-4 h-4 text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full rounded bg-[#080D1A] border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                    className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                   />
                 </div>
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium text-[#94A3B8]">
+                <span className="font-label text-[12px] font-medium text-dark-on-surface-variant">
                   Password
                 </span>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <Lock className="w-4 h-4 text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded bg-[#080D1A] border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                    className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] pl-9 pr-3 py-2 font-body text-[14px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                   />
                 </div>
               </label>
 
               {mode === 'register' && role === 'architect' && (
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium text-[#94A3B8]">
-                    Council Registration ID
-                  </span>
-                  <input
-                    type="text"
-                    value={licenseId}
-                    onChange={(e) => setLicenseId(e.target.value)}
-                    placeholder="COA/2021/104521"
-                    className="w-full rounded bg-[#080D1A] border border-[#1E293B] px-3 py-2 font-mono text-[13px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
-                  />
-                </label>
+                <div className="rounded bg-dark-surface-container border border-[#1E293B] px-3 py-2 font-body text-[12px] text-dark-on-surface-variant">
+                  Architect accounts start as <span className="text-[#06B6D4] font-mono">unverified</span> until approved by an Admin.
+                </div>
               )}
 
               {error && (
-                <div role="alert" className="rounded bg-[#EF4444]/15 border border-[#EF4444] px-3 py-2 font-body text-[12px] text-[#FCA5A5]">
+                <div role="alert" className="rounded bg-error/15 border border-error px-3 py-2 font-body text-[12px] text-red-300">
                   {error}
                 </div>
               )}
 
               {notice && (
-                <div role="status" className="rounded bg-[#004E5C] border border-[#06B6D4] px-3 py-2 font-body text-[12px] text-[#ACEDFF]">
+                <div role="status" className="rounded bg-dark-primary-container border border-[#06B6D4] px-3 py-2 font-body text-[12px] text-dark-on-primary-container">
                   {notice}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-[#06B6D4] text-[#001F26] font-label text-[14px] font-medium hover:bg-[#004E5C] hover:text-[#ACEDFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] transition-colors cursor-pointer"
+                disabled={loading}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-[#06B6D4] text-[#001F26] font-label text-[14px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] transition-colors cursor-pointer"
               >
                 <span>
-                  {mode === 'login'
-                    ? `Enter as ${ROLE_OPTIONS.find((r) => r.id === role)?.label}`
-                    : `Register as ${ROLE_OPTIONS.find((r) => r.id === role)?.label}`}
+                  {loading
+                    ? 'Authenticating...'
+                    : mode === 'login'
+                      ? `Sign In as ${ROLE_OPTIONS.find((r) => r.id === role)?.label}`
+                      : `Register as ${ROLE_OPTIONS.find((r) => r.id === role)?.label}`}
                 </span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </form>
-
-            <div className="pt-3 border-t border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#94A3B8]">
-              <span>Quick Preview:</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate('/wizard')}
-                  className="text-[#06B6D4] hover:underline cursor-pointer"
-                >
-                  /wizard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/studio')}
-                  className="text-[#06B6D4] hover:underline cursor-pointer"
-                >
-                  /studio
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin')}
-                  className="text-[#06B6D4] hover:underline cursor-pointer"
-                >
-                  /admin
-                </button>
-              </div>
-            </div>
           </div>
         </section>
       </main>

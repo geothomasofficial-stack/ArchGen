@@ -82,14 +82,14 @@ export function Blueprint2D({
 
   return (
     <div className="w-full h-full flex flex-col items-center justify-center p-6 pt-16 pb-20">
-      <div className="mb-3 inline-flex items-center gap-1 rounded bg-[#131C31] border border-[#1E293B] p-1">
+      <div className="mb-3 inline-flex items-center gap-1 rounded bg-dark-surface-container-low border border-[#1E293B] p-1">
         <button
           type="button"
           onClick={() => setActiveFloor('ground')}
           className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
             activeFloor === 'ground'
-              ? 'bg-[#004E5C] text-[#ACEDFF] border border-[#06B6D4]'
-              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+              ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]'
+              : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
           }`}
         >
           Ground Floor Plan
@@ -99,8 +99,8 @@ export function Blueprint2D({
           onClick={() => setActiveFloor('upper')}
           className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
             activeFloor === 'upper'
-              ? 'bg-[#004E5C] text-[#ACEDFF] border border-[#06B6D4]'
-              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+              ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]'
+              : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
           }`}
         >
           Upper Level (G+1)

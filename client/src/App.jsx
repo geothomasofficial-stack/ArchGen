@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { AuthProvider } from './context/AuthContext';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginPage from './pages/LoginPage';
 import StudioPage from './pages/StudioPage';
@@ -9,9 +11,30 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/wizard" element={<WizardPage />} />
-      <Route path="/studio" element={<StudioPage />} />
-      <Route path="/admin" element={<AdminDashboard />} />
+      <Route
+        path="/wizard"
+        element={
+          <ProtectedRoute allowedRoles={['user']}>
+            <WizardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/studio"
+        element={
+          <ProtectedRoute allowedRoles={['user', 'architect', 'admin']}>
+            <StudioPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={['architect', 'admin']}>
+            <AdminDashboard />
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
@@ -19,8 +42,10 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

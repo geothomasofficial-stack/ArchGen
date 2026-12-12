@@ -256,7 +256,7 @@ export function CadMassingViewport({ project }) {
   return (
     <div className="rounded-md cad-grid-subtle border border-[#1E293B] p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 p-0.5 rounded bg-[#172138] border border-[#1E293B]">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded bg-dark-surface-container border border-[#1E293B]">
           {[
             { id: 'iso', label: '3D Iso' },
             { id: 'plan', label: 'Plan' },
@@ -268,8 +268,8 @@ export function CadMassingViewport({ project }) {
               onClick={() => handlePreset(item.id)}
               className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
                 preset === item.id
-                  ? 'bg-[#004E5C] text-[#ACEDFF] border border-[#06B6D4]/60'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                  ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]/60'
+                  : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
               }`}
             >
               {item.label}
@@ -282,8 +282,8 @@ export function CadMassingViewport({ project }) {
           onClick={() => setShowSetbacks((prev) => !prev)}
           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
             showSetbacks
-              ? 'bg-[#004E5C]/60 border-[#06B6D4]/60 text-[#ACEDFF]'
-              : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:text-[#F1F5F9]'
+              ? 'bg-dark-primary-container/60 border-[#06B6D4]/60 text-dark-on-primary-container'
+              : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:text-[#F1F5F9]'
           }`}
         >
           <span>Setbacks</span>
@@ -313,7 +313,7 @@ export function CadMassingViewport({ project }) {
             />
           ))}
         </svg>
-        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-[#94A3B8]/80">
+        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-dark-on-surface-variant/80">
           Drag to orbit · {Math.round(((yaw % 360) + 360) % 360)}°
         </span>
       </div>

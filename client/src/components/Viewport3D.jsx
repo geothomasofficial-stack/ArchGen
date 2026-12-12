@@ -539,14 +539,14 @@ export function Viewport3D({
   }
 
   return (
-    <div className="relative w-full h-full min-h-[420px]">
+    <div className="relative w-full h-full min-h-105">
       <div
         ref={mountRef}
         className="w-full h-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D architectural model viewport"
       />
       {mode === 'walk' && (
-        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0F172A]/90 border border-[#1E293B] font-mono text-[11px] text-[#94A3B8] whitespace-nowrap">
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0F172A]/90 border border-[#1E293B] font-mono text-[11px] text-dark-on-surface-variant whitespace-nowrap">
           {`EYE-LEVEL VIEW · 5' 6" CAMERA · Drag to look · WASD to step`}
         </div>
       )}

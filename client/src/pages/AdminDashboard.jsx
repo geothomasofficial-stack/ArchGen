@@ -151,15 +151,15 @@ export default function AdminDashboard() {
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[240px_1fr_380px] min-h-0">
         {/* LEFT NAVIGATION RAIL */}
-        <aside className="bg-[#131C31] border-b lg:border-b-0 lg:border-r border-[#1E293B] p-4 flex flex-col justify-between gap-6">
+        <aside className="bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-[#1E293B] p-4 flex flex-col justify-between gap-6">
           <nav aria-label="Dashboard navigation" className="flex flex-col gap-2">
             <button
               type="button"
               onClick={() => setSection('projects')}
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-left transition-colors cursor-pointer ${
                 section === 'projects'
-                  ? 'bg-[#004E5C] border-[#06B6D4] text-[#ACEDFF]'
-                  : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4] hover:text-[#F1F5F9]'
+                  ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                  : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -174,8 +174,8 @@ export default function AdminDashboard() {
               onClick={() => setSection('architects')}
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-left transition-colors cursor-pointer ${
                 section === 'architects'
-                  ? 'bg-[#004E5C] border-[#06B6D4] text-[#ACEDFF]'
-                  : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4] hover:text-[#F1F5F9]'
+                  ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                  : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -190,8 +190,8 @@ export default function AdminDashboard() {
               onClick={() => setSection('presets')}
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-left transition-colors cursor-pointer ${
                 section === 'presets'
-                  ? 'bg-[#004E5C] border-[#06B6D4] text-[#ACEDFF]'
-                  : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4] hover:text-[#F1F5F9]'
+                  ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                  : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -203,27 +203,27 @@ export default function AdminDashboard() {
 
           {/* Basic Platform Counts */}
           <div className="pt-4 border-t border-[#1E293B] flex flex-col gap-2">
-            <span className="font-label text-[11px] font-medium text-[#94A3B8]">
+            <span className="font-label text-[11px] font-medium text-dark-on-surface-variant">
               Platform Summary
             </span>
             <div className="grid grid-cols-3 gap-1.5 text-center">
-              <div className="rounded bg-[#172138] border border-[#1E293B] p-1.5">
+              <div className="rounded bg-dark-surface-container border border-[#1E293B] p-1.5">
                 <div className="font-mono text-[14px] font-semibold text-[#F1F5F9] tabular-nums">
                   {projects.length}
                 </div>
-                <div className="font-label text-[10px] text-[#94A3B8]">Created</div>
+                <div className="font-label text-[10px] text-dark-on-surface-variant">Created</div>
               </div>
-              <div className="rounded bg-[#172138] border border-[#1E293B] p-1.5">
+              <div className="rounded bg-dark-surface-container border border-[#1E293B] p-1.5">
                 <div className="font-mono text-[14px] font-semibold text-[#06B6D4] tabular-nums">
                   {pendingProjectsCount}
                 </div>
-                <div className="font-label text-[10px] text-[#94A3B8]">Queue</div>
+                <div className="font-label text-[10px] text-dark-on-surface-variant">Queue</div>
               </div>
-              <div className="rounded bg-[#172138] border border-[#1E293B] p-1.5">
-                <div className="font-mono text-[14px] font-semibold text-[#10B981] tabular-nums">
+              <div className="rounded bg-dark-surface-container border border-[#1E293B] p-1.5">
+                <div className="font-mono text-[14px] font-semibold text-success tabular-nums">
                   {reviewedProjectsCount}
                 </div>
-                <div className="font-label text-[10px] text-[#94A3B8]">Reviewed</div>
+                <div className="font-label text-[10px] text-dark-on-surface-variant">Reviewed</div>
               </div>
             </div>
           </div>
@@ -239,31 +239,31 @@ export default function AdminDashboard() {
             <>
               <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <h2 className="font-headline text-[24px] leading-[30px] font-semibold text-[#F1F5F9]">
+                  <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
                     Submitted House Plans
                   </h2>
-                  <p className="font-body text-[12px] text-[#94A3B8]">
+                  <p className="font-body text-[12px] text-dark-on-surface-variant">
                     Inspect 3D massing, verify setbacks, and issue homeowner feasibility feedback.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <Search className="w-4 h-4 text-dark-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input
                       type="search"
                       value={projectSearch}
                       onChange={(e) => setProjectSearch(e.target.value)}
                       placeholder="Filter plans or owners..."
                       aria-label="Filter submitted house plans"
-                      className="h-9 w-48 sm:w-56 rounded bg-[#131C31] border border-[#1E293B] pl-8 pr-3 font-body text-[12px] text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                      className="h-9 w-48 sm:w-56 rounded bg-dark-surface-container-low border border-[#1E293B] pl-8 pr-3 font-body text-[12px] text-[#F1F5F9] placeholder-dark-on-surface-variant focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                     />
                   </div>
 
                   <div
                     role="group"
                     aria-label="Filter by review status"
-                    className="inline-flex items-center p-0.5 rounded bg-[#131C31] border border-[#1E293B]"
+                    className="inline-flex items-center p-0.5 rounded bg-dark-surface-container-low border border-[#1E293B]"
                   >
                     {['All', 'Submitted', 'Reviewed'].map((tab) => (
                       <button
@@ -272,8 +272,8 @@ export default function AdminDashboard() {
                         onClick={() => setProjectStatusFilter(tab)}
                         className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                           projectStatusFilter === tab
-                            ? 'bg-[#004E5C] text-[#ACEDFF] border border-[#06B6D4]/60'
-                            : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                            ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]/60'
+                            : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
                         }`}
                       >
                         {tab}
@@ -283,26 +283,26 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="rounded-md bg-[#131C31] border border-[#1E293B] overflow-x-auto">
+              <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1E293B] bg-[#172138]">
-                      <th className="py-3 px-4 font-label text-[12px] font-medium text-[#94A3B8]">
+                    <tr className="border-b border-[#1E293B] bg-dark-surface-container">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Project Name
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Homeowner
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Plot Size
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Total Sq.Ft
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Status
                       </th>
-                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Action
                       </th>
                     </tr>
@@ -316,13 +316,13 @@ export default function AdminDashboard() {
                           key={project.id}
                           onClick={() => selectProject(project)}
                           className={`cursor-pointer transition-colors ${
-                            isActive ? 'bg-[#1E293B]' : 'hover:bg-[#172138]'
+                            isActive ? 'bg-[#1E293B]' : 'hover:bg-dark-surface-container'
                           }`}
                         >
                           <td className="py-3 px-4 font-title text-[14px] font-semibold text-[#F1F5F9] whitespace-nowrap">
                             {project.name}
                           </td>
-                          <td className="py-3 px-3 font-body text-[14px] text-[#94A3B8] whitespace-nowrap">
+                          <td className="py-3 px-3 font-body text-[14px] text-dark-on-surface-variant whitespace-nowrap">
                             {project.homeowner}
                           </td>
                           <td className="py-3 px-3 font-mono text-[12px] text-[#F1F5F9] tabular-nums whitespace-nowrap">
@@ -335,8 +335,8 @@ export default function AdminDashboard() {
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-[11px] font-medium ${
                                 isReviewed
-                                  ? 'bg-[#10B981] text-[#002418]'
-                                  : 'bg-[#004E5C] border border-[#06B6D4] text-[#ACEDFF]'
+                                  ? 'bg-success text-on-success'
+                                  : 'bg-dark-primary-container border border-[#06B6D4] text-dark-on-primary-container'
                               }`}
                             >
                               {project.status}
@@ -352,7 +352,7 @@ export default function AdminDashboard() {
                               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded font-label text-[12px] font-medium transition-colors cursor-pointer ${
                                 isActive
                                   ? 'bg-[#06B6D4] text-[#001F26]'
-                                  : 'bg-[#172138] border border-[#1E293B] text-[#F1F5F9] hover:border-[#06B6D4]'
+                                  : 'bg-dark-surface-container border border-[#1E293B] text-[#F1F5F9] hover:border-[#06B6D4]'
                               }`}
                             >
                               <View className="w-3.5 h-3.5" aria-hidden="true" />
@@ -372,15 +372,15 @@ export default function AdminDashboard() {
             <>
               <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <h2 className="font-headline text-[24px] leading-[30px] font-semibold text-[#F1F5F9]">
+                  <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
                     Verify Architects
                   </h2>
-                  <p className="font-body text-[12px] text-[#94A3B8]">
+                  <p className="font-body text-[12px] text-dark-on-surface-variant">
                     Approve or reject pending architect registrations before enabling review access.
                   </p>
                 </div>
 
-                <div className="inline-flex items-center p-0.5 rounded bg-[#131C31] border border-[#1E293B] self-start">
+                <div className="inline-flex items-center p-0.5 rounded bg-dark-surface-container-low border border-[#1E293B] self-start">
                   {['All', 'Pending', 'Verified', 'Rejected'].map((tab) => (
                     <button
                       key={tab}
@@ -388,8 +388,8 @@ export default function AdminDashboard() {
                       onClick={() => setArchFilter(tab)}
                       className={`px-3 py-1 rounded-sm font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                         archFilter === tab
-                          ? 'bg-[#004E5C] text-[#ACEDFF] border border-[#06B6D4]/60'
-                          : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                          ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]/60'
+                          : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
                       }`}
                     >
                       {tab}
@@ -398,23 +398,23 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="rounded-md bg-[#131C31] border border-[#1E293B] overflow-x-auto">
+              <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1E293B] bg-[#172138]">
-                      <th className="py-3 px-4 font-label text-[12px] font-medium text-[#94A3B8]">
+                    <tr className="border-b border-[#1E293B] bg-dark-surface-container">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Architect Name
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Registration ID
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Location
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Status
                       </th>
-                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Actions
                       </th>
                     </tr>
@@ -427,7 +427,7 @@ export default function AdminDashboard() {
                           key={arch.id}
                           onClick={() => setActiveArchitectId(arch.id)}
                           className={`cursor-pointer transition-colors ${
-                            active ? 'bg-[#1E293B]' : 'hover:bg-[#172138]'
+                            active ? 'bg-[#1E293B]' : 'hover:bg-dark-surface-container'
                           }`}
                         >
                           <td className="py-3 px-4 font-title text-[14px] font-semibold text-[#F1F5F9] whitespace-nowrap">
@@ -436,17 +436,17 @@ export default function AdminDashboard() {
                           <td className="py-3 px-3 font-mono text-[12px] text-[#F1F5F9] whitespace-nowrap">
                             {arch.licenseNumber}
                           </td>
-                          <td className="py-3 px-3 font-body text-[13px] text-[#94A3B8] whitespace-nowrap">
+                          <td className="py-3 px-3 font-body text-[13px] text-dark-on-surface-variant whitespace-nowrap">
                             {arch.city}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-[11px] font-medium ${
                                 arch.status === 'Verified'
-                                  ? 'bg-[#10B981] text-[#002418]'
+                                  ? 'bg-success text-on-success'
                                   : arch.status === 'Rejected'
-                                    ? 'bg-[#EF4444] text-[#1C1C1C]'
-                                    : 'bg-[#F59E0B] text-[#271700]'
+                                    ? 'bg-error text-on-error'
+                                    : 'bg-warning text-on-warning'
                               }`}
                             >
                               {arch.status}
@@ -460,7 +460,7 @@ export default function AdminDashboard() {
                                   e.stopPropagation();
                                   handleArchitectDecision(arch.id, 'Verified');
                                 }}
-                                className="px-2.5 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[11px] font-medium hover:bg-[#004E5C] hover:text-[#ACEDFF] cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[11px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
                               >
                                 Approve
                               </button>
@@ -470,7 +470,7 @@ export default function AdminDashboard() {
                                   e.stopPropagation();
                                   handleArchitectDecision(arch.id, 'Rejected');
                                 }}
-                                className="px-2.5 py-1 rounded bg-[#172138] border border-[#1E293B] text-[#94A3B8] hover:border-[#EF4444] hover:text-[#FCA5A5] font-label text-[11px] cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:border-error hover:text-red-300 font-label text-[11px] cursor-pointer"
                               >
                                 Reject
                               </button>
@@ -489,15 +489,15 @@ export default function AdminDashboard() {
             <div className="flex flex-col gap-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <h2 className="font-headline text-[24px] leading-[30px] font-semibold text-[#F1F5F9]">
+                  <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
                     Design &amp; Material Presets
                   </h2>
-                  <p className="font-body text-[12px] text-[#94A3B8]">
+                  <p className="font-body text-[12px] text-dark-on-surface-variant">
                     Manage approved colours, floor tiles, roof styles, and plot setback constants.
                   </p>
                 </div>
                 {presetSavedNotice && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981] text-[#002418] font-label text-[12px] font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success text-on-success font-label text-[12px] font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Preset Added
                   </span>
@@ -507,14 +507,14 @@ export default function AdminDashboard() {
               {/* Add Preset Form */}
               <form
                 onSubmit={handleAddPreset}
-                className="rounded-md bg-[#131C31] border border-[#1E293B] p-4 grid grid-cols-1 sm:grid-cols-[140px_1fr_160px_auto] gap-3 items-end"
+                className="rounded-md bg-dark-surface-container-low border border-[#1E293B] p-4 grid grid-cols-1 sm:grid-cols-[140px_1fr_160px_auto] gap-3 items-end"
               >
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-[#94A3B8]">Kind</span>
+                  <span className="font-label text-[11px] text-dark-on-surface-variant">Kind</span>
                   <select
                     value={newPresetKind}
                     onChange={(e) => setNewPresetKind(e.target.value)}
-                    className="rounded bg-[#080D1A] border border-[#1E293B] px-2.5 py-2 font-body text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-2.5 py-2 font-body text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
                   >
                     <option value="color">Color</option>
                     <option value="tile">Floor Tile</option>
@@ -524,29 +524,29 @@ export default function AdminDashboard() {
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-[#94A3B8]">Preset Name</span>
+                  <span className="font-label text-[11px] text-dark-on-surface-variant">Preset Name</span>
                   <input
                     type="text"
                     value={newPresetName}
                     onChange={(e) => setNewPresetName(e.target.value)}
                     placeholder="e.g. Laterite Red Plaster"
-                    className="rounded bg-[#080D1A] border border-[#1E293B] px-3 py-2 font-body text-[13px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:outline-none"
+                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-3 py-2 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:outline-none"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-[#94A3B8]">Value / Hex</span>
+                  <span className="font-label text-[11px] text-dark-on-surface-variant">Value / Hex</span>
                   <input
                     type="text"
                     value={newPresetValue}
                     onChange={(e) => setNewPresetValue(e.target.value)}
-                    className="rounded bg-[#080D1A] border border-[#1E293B] px-3 py-2 font-mono text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-3 py-2 font-mono text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
                   />
                 </label>
 
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-[#004E5C] hover:text-[#ACEDFF] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Add Preset</span>
@@ -554,20 +554,20 @@ export default function AdminDashboard() {
               </form>
 
               {/* Material Presets Table */}
-              <div className="rounded-md bg-[#131C31] border border-[#1E293B] overflow-x-auto">
+              <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1E293B] bg-[#172138]">
-                      <th className="py-3 px-4 font-label text-[12px] font-medium text-[#94A3B8]">
+                    <tr className="border-b border-[#1E293B] bg-dark-surface-container">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Kind
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Name
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Value
                       </th>
-                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Status
                       </th>
                     </tr>
@@ -581,7 +581,7 @@ export default function AdminDashboard() {
                         <td className="py-3 px-3 font-title text-[14px] font-semibold text-[#F1F5F9]">
                           {preset.name}
                         </td>
-                        <td className="py-3 px-3 font-mono text-[12px] text-[#94A3B8]">
+                        <td className="py-3 px-3 font-mono text-[12px] text-dark-on-surface-variant">
                           {preset.value}
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -590,8 +590,8 @@ export default function AdminDashboard() {
                             onClick={() => handleTogglePreset(preset.id)}
                             className={`px-2.5 py-1 rounded-full font-label text-[11px] font-medium cursor-pointer ${
                               preset.active
-                                ? 'bg-[#10B981] text-[#002418]'
-                                : 'bg-[#172138] border border-[#1E293B] text-[#94A3B8]'
+                                ? 'bg-success text-on-success'
+                                : 'bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant'
                             }`}
                           >
                             {preset.active ? 'Active' : 'Disabled'}
@@ -604,20 +604,20 @@ export default function AdminDashboard() {
               </div>
 
               {/* Configurable Setback Margin Constants */}
-              <div className="rounded-md bg-[#131C31] border border-[#1E293B] overflow-x-auto">
+              <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1E293B] bg-[#172138]">
-                      <th className="py-3 px-4 font-label text-[12px] font-medium text-[#94A3B8]">
+                    <tr className="border-b border-[#1E293B] bg-dark-surface-container">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Plot Category
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Front (ft)
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Rear (ft)
                       </th>
-                      <th className="py-3 px-4 font-label text-[12px] font-medium text-[#94A3B8]">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Side (ft)
                       </th>
                     </tr>
@@ -636,7 +636,7 @@ export default function AdminDashboard() {
                               max={30}
                               value={rule[field]}
                               onChange={(e) => handleMarginChange(rule.id, field, e.target.value)}
-                              className="w-20 rounded bg-[#080D1A] border border-[#1E293B] px-2.5 py-1 font-mono text-[13px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                              className="w-20 rounded bg-dark-surface-container-lowest border border-[#1E293B] px-2.5 py-1 font-mono text-[13px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
                             />
                           </td>
                         ))}
@@ -653,7 +653,7 @@ export default function AdminDashboard() {
         {section === 'projects' && activeProject && (
           <aside
             aria-label="Project inspection and feasibility review drawer"
-            className="bg-[#131C31] border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0"
+            className="bg-dark-surface-container-low border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0"
           >
             <div className="p-4 flex flex-col gap-4 overflow-y-auto studio-scroll">
               <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#1E293B]">
@@ -661,10 +661,10 @@ export default function AdminDashboard() {
                   <span className="font-label text-[11px] font-medium text-[#06B6D4]">
                     3D Inspection &amp; Review
                   </span>
-                  <h3 className="font-headline text-[18px] leading-[24px] font-semibold text-[#F1F5F9] truncate">
+                  <h3 className="font-headline text-[18px] leading-6 font-semibold text-[#F1F5F9] truncate">
                     {activeProject.name}
                   </h3>
-                  <span className="font-body text-[12px] text-[#94A3B8] truncate">
+                  <span className="font-body text-[12px] text-dark-on-surface-variant truncate">
                     Homeowner: {activeProject.homeowner} · {activeProject.facing}
                   </span>
                 </div>
@@ -672,7 +672,7 @@ export default function AdminDashboard() {
                   type="button"
                   aria-label="Close review drawer"
                   onClick={() => setActiveProjectId(null)}
-                  className="w-8 h-8 rounded bg-[#172138] border border-[#1E293B] text-[#94A3B8] hover:text-[#06B6D4] hover:border-[#06B6D4] flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-8 h-8 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:text-[#06B6D4] hover:border-[#06B6D4] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -684,12 +684,12 @@ export default function AdminDashboard() {
 
               <div className="flex flex-col gap-1.5 border-b border-[#1E293B] pb-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[11px] text-[#94A3B8]">Setback Margins</span>
+                  <span className="font-label text-[11px] text-dark-on-surface-variant">Setback Margins</span>
                   <span className="font-mono text-[12px] text-[#F1F5F9] tabular-nums">
                     F {activeProject.setbacks.front}&apos; · R {activeProject.setbacks.rear}&apos; · S {activeProject.setbacks.left}&apos;
                   </span>
                 </div>
-                <div className="font-body text-[12px] text-[#94A3B8]">
+                <div className="font-body text-[12px] text-dark-on-surface-variant">
                   {activeProject.rooms.join(' · ')}
                 </div>
               </div>
@@ -709,8 +709,8 @@ export default function AdminDashboard() {
                         onClick={() => setVerdictDraft(v.id)}
                         className={`px-2 py-1.5 rounded border font-label text-[11px] font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#004E5C] border-[#06B6D4] text-[#ACEDFF]'
-                            : 'bg-[#172138] border-[#1E293B] text-[#94A3B8] hover:border-[#06B6D4]'
+                            ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                            : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4]'
                         }`}
                       >
                         {v.label}
@@ -741,8 +741,8 @@ export default function AdminDashboard() {
                         aria-checked={ratingDraft === starValue}
                         aria-label={`${starValue} ${starValue === 1 ? 'star' : 'stars'}`}
                         onClick={() => setRatingDraft(starValue)}
-                        className={`p-1 rounded hover:bg-[#172138] transition-colors cursor-pointer ${
-                          filled ? 'text-[#06B6D4]' : 'text-[#94A3B8]'
+                        className={`p-1 rounded hover:bg-dark-surface-container transition-colors cursor-pointer ${
+                          filled ? 'text-[#06B6D4]' : 'text-dark-on-surface-variant'
                         }`}
                       >
                         <Star
@@ -765,19 +765,19 @@ export default function AdminDashboard() {
                   value={feedbackDraft}
                   onChange={(e) => setFeedbackDraft(e.target.value)}
                   placeholder="Note setback clearance, staircase alignment, or ventilation suggestions..."
-                  className="w-full rounded bg-[#080D1A] border border-[#1E293B] p-3 font-body text-[13px] text-[#F1F5F9] placeholder-[#94A3B8]/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                  className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] p-3 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                 />
               </label>
             </div>
 
-            <div className="p-4 border-t border-[#1E293B] bg-[#131C31] shrink-0">
+            <div className="p-4 border-t border-[#1E293B] bg-dark-surface-container-low shrink-0">
               <button
                 type="button"
                 onClick={handleSubmitReview}
                 className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded font-label text-[14px] font-medium transition-colors cursor-pointer ${
                   reviewSavedNotice
-                    ? 'bg-[#10B981] text-[#002418]'
-                    : 'bg-[#06B6D4] text-[#001F26] hover:bg-[#004E5C] hover:text-[#ACEDFF]'
+                    ? 'bg-success text-on-success'
+                    : 'bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -790,7 +790,7 @@ export default function AdminDashboard() {
         {section === 'architects' && activeArchitect && (
           <aside
             aria-label="Architect verification drawer"
-            className="bg-[#131C31] border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0"
+            className="bg-dark-surface-container-low border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0"
           >
             <div className="p-4 flex flex-col gap-4 overflow-y-auto studio-scroll">
               <div className="pb-3 border-b border-[#1E293B]">
@@ -800,31 +800,31 @@ export default function AdminDashboard() {
                 <h3 className="font-headline text-[18px] font-semibold text-[#F1F5F9]">
                   {activeArchitect.name}
                 </h3>
-                <span className="font-mono text-[12px] text-[#94A3B8]">
+                <span className="font-mono text-[12px] text-dark-on-surface-variant">
                   {activeArchitect.licenseNumber} · {activeArchitect.city}
                 </span>
               </div>
 
               <div className="flex flex-col gap-2 text-[13px]">
                 <div className="flex justify-between">
-                  <span className="text-[#94A3B8]">Experience</span>
+                  <span className="text-dark-on-surface-variant">Experience</span>
                   <span className="font-mono text-[#F1F5F9]">
                     {activeArchitect.experienceYears} Years
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#94A3B8]">Specialization</span>
-                  <span className="text-[#F1F5F9] text-right max-w-[200px]">
+                  <span className="text-dark-on-surface-variant">Specialization</span>
+                  <span className="text-[#F1F5F9] text-right max-w-50">
                     {activeArchitect.specialization}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#94A3B8]">Portfolio</span>
+                  <span className="text-dark-on-surface-variant">Portfolio</span>
                   <span className="font-mono text-[#06B6D4]">{activeArchitect.portfolioUrl}</span>
                 </div>
               </div>
 
-              <div className="rounded bg-[#080D1A] border border-[#1E293B] p-3 font-body text-[12px] text-[#94A3B8]">
+              <div className="rounded bg-dark-surface-container-lowest border border-[#1E293B] p-3 font-body text-[12px] text-dark-on-surface-variant">
                 {activeArchitect.notes}
               </div>
             </div>
@@ -833,14 +833,14 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => handleArchitectDecision(activeArchitect.id, 'Verified')}
-                className="flex-1 px-3 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-[#004E5C] hover:text-[#ACEDFF] cursor-pointer"
+                className="flex-1 px-3 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
               >
                 Approve Architect
               </button>
               <button
                 type="button"
                 onClick={() => handleArchitectDecision(activeArchitect.id, 'Rejected')}
-                className="px-3 py-2 rounded bg-[#172138] border border-[#1E293B] text-[#94A3B8] hover:border-[#EF4444] hover:text-[#FCA5A5] font-label text-[13px] cursor-pointer"
+                className="px-3 py-2 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:border-error hover:text-red-300 font-label text-[13px] cursor-pointer"
               >
                 Reject
               </button>
