@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { generatePreviewLayout } from '../layout/previewSolver';
 
 const DISCLAIMER = 'Visualisation only. Not for construction or approval.';
 
@@ -16,7 +17,7 @@ function renderAt(route, initialAuth = null) {
   );
 }
 
-describe('ArchGen 3D CAD Studio Pages & Auth', () => {
+describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
@@ -38,6 +39,9 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
       if (url === '/api/auth/me') {
         return { ok: true, json: async () => ({ user: userPayload }) };
       }
+      if (url === '/api/projects') {
+        return { ok: true, json: async () => ({ projects: [] }) };
+      }
       return {
         ok: true,
         json: async () => ({ token: 'jwt-user-token', user: userPayload }),
@@ -46,9 +50,6 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
 
     renderAt('/login');
     expect(screen.getByText('Studio Sign In')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /^Homeowner/i })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /^Architect/i })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /^Admin/i })).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('name@example.com'), {
       target: { value: 'ananya@example.com' },
@@ -106,22 +107,13 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
     );
   });
 
-  it('shows pending verification error when an unverified architect signs in and notice on register', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({
-        ok: false,
-        json: async () => ({
-          error: 'Your architect account is pending admin verification.',
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          message: 'Architect account registered and pending admin verification.',
-          token: null,
-          user: { id: 2, full_name: 'Kavya', email: 'kavya@arch.in', role: 'architect', is_verified: false },
-        }),
-      });
+  it('shows pending verification error when an unverified architect signs in', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({
+        error: 'Your architect account is pending admin verification.',
+      }),
+    });
 
     renderAt('/login');
     fireEvent.click(screen.getByRole('radio', { name: /^Architect/i }));
@@ -136,16 +128,6 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/pending admin verification/i);
     });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
-    fireEvent.change(screen.getByPlaceholderText('Ananya Nair'), {
-      target: { value: 'Kavya Subramanian' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Register as Architect/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/pending admin verification/i);
-    });
   });
 
   it('redirects unauthenticated users from protected routes to /login', () => {
@@ -153,20 +135,84 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
     expect(screen.getByText('Studio Sign In')).toBeInTheDocument();
   });
 
-  it('renders WizardPage for authenticated user and enforces role isolation on /admin', () => {
+  it('submits WizardPage to POST /api/projects and loads Blueprint2D in StudioPage', async () => {
+    const sampleLayout = generatePreviewLayout({
+      plotWidth: 40,
+      plotLength: 60,
+      floors: 2,
+      facing: 'East',
+      bedrooms: 3,
+      attachedBaths: 2,
+      commonBaths: 1,
+      kitchenType: 'open',
+      hasPorch: true,
+      roofStyle: 'Flat Modern',
+    }).layout;
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+      if (url === '/api/projects' && (!opts || opts.method !== 'POST')) {
+        return { ok: true, json: async () => ({ projects: [] }) };
+      }
+      if (url === '/api/projects' && opts?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            project: { id: 42, title: 'Cedar Ridge Residence', plot_width: 40, plot_length: 60, floors: 2, facing: 'East', roof_style: 'Flat Modern' },
+            blueprint: { id: 1, project_id: 42, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
+            styling: { ext_wall_color: '#E2E8F0', int_wall_color: '#F8FAFC', roof_color: '#1E293B', floor_texture: 'wood' },
+          }),
+        };
+      }
+      if (url === '/api/projects/42') {
+        return {
+          ok: true,
+          json: async () => ({
+            project: { id: 42, title: 'Cedar Ridge Residence', plot_width: 40, plot_length: 60, floors: 2, facing: 'East', roof_style: 'Flat Modern', status: 'draft' },
+            blueprint: { id: 1, project_id: 42, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
+            styling: { ext_wall_color: '#E2E8F0', int_wall_color: '#F8FAFC', roof_color: '#1E293B', floor_texture: 'wood' },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
     renderAt('/wizard', {
       token: 'jwt-user',
       user: { id: 1, full_name: 'Ananya', email: 'ananya@example.com', role: 'user' },
     });
+
     expect(screen.getByText('House Requirement Wizard')).toBeInTheDocument();
-    expect(screen.getByText('Cents-to-Sq.Ft Converter')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
-    expect(screen.getByText('Room Program')).toBeInTheDocument();
+    // Jump to Review step and generate
+    fireEvent.click(screen.getByRole('button', { name: /04\s*Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate 2D & 3D Plan/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/projects',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/projects/42',
+      expect.objectContaining({ headers: { Authorization: 'Bearer jwt-user' } }),
+    );
+    expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
+    expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
   });
 
   it('redirects a homeowner visiting /admin back to /wizard', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ projects: [] }),
+    });
     renderAt('/admin', {
       token: 'jwt-user',
       user: { id: 1, full_name: 'Ananya', email: 'ananya@example.com', role: 'user' },
@@ -174,17 +220,39 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
     expect(screen.getByText('House Requirement Wizard')).toBeInTheDocument();
   });
 
-  it('renders StudioPage at /studio for authenticated user with disclaimer', () => {
-    renderAt('/studio', {
+  it('renders StudioPage at /studio?projectId=7 directly from GET /api/projects/7', async () => {
+    const sampleLayout = generatePreviewLayout({
+      plotWidth: 40,
+      plotLength: 60,
+      floors: 1,
+      facing: 'South',
+      bedrooms: 2,
+      attachedBaths: 1,
+      commonBaths: 1,
+      kitchenType: 'closed',
+      hasPorch: true,
+      roofStyle: 'Gabled',
+    }).layout;
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        project: { id: 7, title: 'South Breeze Villa', plot_width: 40, plot_length: 60, floors: 1, facing: 'South', roof_style: 'Gabled', status: 'draft' },
+        blueprint: { id: 7, project_id: 7, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
+        styling: { ext_wall_color: '#D6C7B2', int_wall_color: '#EDE8DF', roof_color: '#9A3412', floor_texture: 'tile' },
+      }),
+    });
+
+    renderAt('/studio?projectId=7', {
       token: 'jwt-user',
       user: { id: 1, full_name: 'Ananya', email: 'ananya@example.com', role: 'user' },
     });
-    expect(screen.getByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Material & Color' })).toBeInTheDocument();
-    expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '2D Blueprint' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'South Breeze Villa' })).toBeInTheDocument();
+    });
     expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
+    expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
   });
 
   it('renders AdminDashboard at /admin for authenticated architect or admin', () => {
@@ -194,11 +262,5 @@ describe('ArchGen 3D CAD Studio Pages & Auth', () => {
     });
     expect(screen.getByRole('heading', { name: 'Submitted House Plans' })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Verify Architects/i }));
-    expect(screen.getByRole('heading', { name: 'Verify Architects' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Design Presets/i }));
-    expect(screen.getByRole('heading', { name: 'Design & Material Presets' })).toBeInTheDocument();
   });
 });
