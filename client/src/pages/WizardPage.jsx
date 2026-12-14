@@ -18,6 +18,7 @@ import {
   Plus,
   Sofa,
 } from 'lucide-react';
+import apiClient, { getApiErrorMessage } from '../api/apiClient';
 import { Blueprint2D } from '../components/Blueprint2D';
 import { CadNavbar } from '../components/CadNavbar';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
@@ -101,14 +102,13 @@ export default function WizardPage() {
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
-    fetch('/api/projects', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled && Array.isArray(data?.projects)) {
-          setSavedProjects(data.projects);
+    apiClient
+      .get('/projects', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.data?.projects)) {
+          setSavedProjects(res.data.projects);
         }
       })
       .catch(() => {
@@ -157,13 +157,9 @@ export default function WizardPage() {
     setSubmitting(true);
     setSubmitError('');
     try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      const res = await apiClient.post(
+        '/projects',
+        {
           title: form.title.trim() || 'Untitled Residence',
           plotWidth: form.plotWidth,
           plotLength: form.plotLength,
@@ -175,15 +171,14 @@ export default function WizardPage() {
           kitchenType: form.kitchenType,
           hasPorch: form.hasPorch,
           roofStyle: form.roofStyle,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || 'Failed to generate floor plan.');
-      }
-      navigate(`/studio?projectId=${data.project.id}`);
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      navigate(`/studio?projectId=${res.data.project.id}`);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to save project.');
+      setSubmitError(getApiErrorMessage(err, 'Unable to save project.'));
     } finally {
       setSubmitting(false);
     }

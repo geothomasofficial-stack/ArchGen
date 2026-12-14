@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import apiClient from '../api/apiClient';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 import { generatePreviewLayout } from '../layout/previewSolver';
@@ -35,17 +36,17 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       role: 'user',
       is_verified: true,
     };
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      if (url === '/api/auth/me') {
-        return { ok: true, json: async () => ({ user: userPayload }) };
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { token: 'jwt-user-token', user: userPayload },
+    });
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/auth/me') {
+        return { data: { user: userPayload } };
       }
-      if (url === '/api/projects') {
-        return { ok: true, json: async () => ({ projects: [] }) };
+      if (url === '/projects') {
+        return { data: { projects: [] } };
       }
-      return {
-        ok: true,
-        json: async () => ({ token: 'jwt-user-token', user: userPayload }),
-      };
+      return { data: {} };
     });
 
     renderAt('/login');
@@ -65,10 +66,10 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       },
       { timeout: 3000 },
     );
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/auth/login',
-      expect.objectContaining({ method: 'POST' }),
-    );
+    expect(postSpy).toHaveBeenCalledWith('/auth/login', {
+      email: 'ananya@example.com',
+      password: 'password123',
+    });
   });
 
   it('redirects architect and admin users to /admin on login', async () => {
@@ -79,14 +80,17 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       role: 'architect',
       is_verified: true,
     };
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      if (url === '/api/auth/me') {
-        return { ok: true, json: async () => ({ user: archPayload }) };
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { token: 'jwt-arch-token', user: archPayload },
+    });
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/auth/me') {
+        return { data: { user: archPayload } };
       }
-      return {
-        ok: true,
-        json: async () => ({ token: 'jwt-arch-token', user: archPayload }),
-      };
+      if (url === '/projects') {
+        return { data: { projects: [] } };
+      }
+      return { data: {} };
     });
 
     renderAt('/login');
@@ -108,11 +112,10 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
   });
 
   it('shows pending verification error when an unverified architect signs in', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: false,
-      json: async () => ({
-        error: 'Your architect account is pending admin verification.',
-      }),
+    vi.spyOn(apiClient, 'post').mockRejectedValueOnce({
+      response: {
+        data: { error: 'Your architect account is pending admin verification.' },
+      },
     });
 
     renderAt('/login');
@@ -149,31 +152,68 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       roofStyle: 'Flat Modern',
     }).layout;
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
-      if (url === '/api/projects' && (!opts || opts.method !== 'POST')) {
-        return { ok: true, json: async () => ({ projects: [] }) };
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/projects') {
+        return { data: { projects: [] } };
       }
-      if (url === '/api/projects' && opts?.method === 'POST') {
+      if (url === '/projects/42') {
         return {
-          ok: true,
-          json: async () => ({
-            project: { id: 42, title: 'Cedar Ridge Residence', plot_width: 40, plot_length: 60, floors: 2, facing: 'East', roof_style: 'Flat Modern' },
-            blueprint: { id: 1, project_id: 42, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
-            styling: { ext_wall_color: '#E2E8F0', int_wall_color: '#F8FAFC', roof_color: '#1E293B', floor_texture: 'wood' },
-          }),
+          data: {
+            project: {
+              id: 42,
+              title: 'Cedar Ridge Residence',
+              plot_width: 40,
+              plot_length: 60,
+              floors: 2,
+              facing: 'East',
+              roof_style: 'Flat Modern',
+              status: 'draft',
+            },
+            blueprint: {
+              id: 1,
+              project_id: 42,
+              version_num: 1,
+              layout_json: sampleLayout,
+              total_sqft: sampleLayout.totalSqFt,
+            },
+            styling: {
+              ext_wall_color: '#E2E8F0',
+              int_wall_color: '#F8FAFC',
+              roof_color: '#1E293B',
+              floor_texture: 'wood',
+            },
+            reviews: [],
+          },
         };
       }
-      if (url === '/api/projects/42') {
-        return {
-          ok: true,
-          json: async () => ({
-            project: { id: 42, title: 'Cedar Ridge Residence', plot_width: 40, plot_length: 60, floors: 2, facing: 'East', roof_style: 'Flat Modern', status: 'draft' },
-            blueprint: { id: 1, project_id: 42, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
-            styling: { ext_wall_color: '#E2E8F0', int_wall_color: '#F8FAFC', roof_color: '#1E293B', floor_texture: 'wood' },
-          }),
-        };
-      }
-      return { ok: true, json: async () => ({}) };
+      return { data: {} };
+    });
+
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: {
+        project: {
+          id: 42,
+          title: 'Cedar Ridge Residence',
+          plot_width: 40,
+          plot_length: 60,
+          floors: 2,
+          facing: 'East',
+          roof_style: 'Flat Modern',
+        },
+        blueprint: {
+          id: 1,
+          project_id: 42,
+          version_num: 1,
+          layout_json: sampleLayout,
+          total_sqft: sampleLayout.totalSqFt,
+        },
+        styling: {
+          ext_wall_color: '#E2E8F0',
+          int_wall_color: '#F8FAFC',
+          roof_color: '#1E293B',
+          floor_texture: 'wood',
+        },
+      },
     });
 
     renderAt('/wizard', {
@@ -185,7 +225,6 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
     expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
 
-    // Jump to Review step and generate
     fireEvent.click(screen.getByRole('button', { name: /04\s*Review/i }));
     fireEvent.click(screen.getByRole('button', { name: /Generate 2D & 3D Plan/i }));
 
@@ -196,23 +235,17 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       { timeout: 3000 },
     );
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/projects',
-      expect.objectContaining({ method: 'POST' }),
-    );
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/projects/42',
-      expect.objectContaining({ headers: { Authorization: 'Bearer jwt-user' } }),
+    expect(postSpy).toHaveBeenCalledWith(
+      '/projects',
+      expect.objectContaining({ title: 'Cedar Ridge Residence', plotWidth: 40, plotLength: 60 }),
+      expect.any(Object),
     );
     expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
   });
 
   it('redirects a homeowner visiting /admin back to /wizard', () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ projects: [] }),
-    });
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { projects: [] } });
     renderAt('/admin', {
       token: 'jwt-user',
       user: { id: 1, full_name: 'Ananya', email: 'ananya@example.com', role: 'user' },
@@ -220,7 +253,7 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
     expect(screen.getByText('House Requirement Wizard')).toBeInTheDocument();
   });
 
-  it('renders StudioPage at /studio?projectId=7 directly from GET /api/projects/7', async () => {
+  it('persists StudioPage room edits, material changes, and submission to backend APIs', async () => {
     const sampleLayout = generatePreviewLayout({
       plotWidth: 40,
       plotLength: 60,
@@ -234,13 +267,42 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
       roofStyle: 'Gabled',
     }).layout;
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        project: { id: 7, title: 'South Breeze Villa', plot_width: 40, plot_length: 60, floors: 1, facing: 'South', roof_style: 'Gabled', status: 'draft' },
-        blueprint: { id: 7, project_id: 7, version_num: 1, layout_json: sampleLayout, total_sqft: sampleLayout.totalSqFt },
-        styling: { ext_wall_color: '#D6C7B2', int_wall_color: '#EDE8DF', roof_color: '#9A3412', floor_texture: 'tile' },
-      }),
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        project: {
+          id: 7,
+          title: 'South Breeze Villa',
+          plot_width: 40,
+          plot_length: 60,
+          floors: 1,
+          facing: 'South',
+          roof_style: 'Gabled',
+          status: 'draft',
+        },
+        blueprint: {
+          id: 77,
+          project_id: 7,
+          version_num: 1,
+          layout_json: sampleLayout,
+          total_sqft: sampleLayout.totalSqFt,
+        },
+        styling: {
+          ext_wall_color: '#D6C7B2',
+          int_wall_color: '#EDE8DF',
+          roof_color: '#9A3412',
+          floor_texture: 'tile',
+        },
+        reviews: [],
+      },
+    });
+    const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValue({
+      data: { blueprint: { id: 77, layout_json: sampleLayout } },
+    });
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValue({
+      data: { styling: { ext_wall_color: '#475569' } },
+    });
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: { project: { id: 7, status: 'submitted' } },
     });
 
     renderAt('/studio?projectId=7', {
@@ -253,14 +315,124 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
     });
     expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Room label'), {
+      target: { value: 'Formal Living' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Room Layout/i }));
+
+    await waitFor(() => {
+      expect(putSpy).toHaveBeenCalledWith(
+        '/blueprints/77',
+        expect.objectContaining({
+          layout_json: expect.objectContaining({
+            rooms: expect.arrayContaining([expect.objectContaining({ name: 'Formal Living' })]),
+          }),
+        }),
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior Slate' }));
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledWith(
+        '/blueprints/77/style',
+        { ext_wall_color: '#475569' },
+        expect.any(Object),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit to Architect/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Submission/i }));
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith(
+        '/projects/7/submit',
+        { note: '' },
+        expect.any(Object),
+      );
+    });
   });
 
-  it('renders AdminDashboard at /admin for authenticated architect or admin', () => {
+  it('loads AdminDashboard projects and architects and verifies an architect', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/projects') {
+        return {
+          data: {
+            projects: [
+              {
+                id: 5,
+                title: 'Oakwood Duplex',
+                owner_name: 'Meera Krishnan',
+                plot_width: 40,
+                plot_length: 60,
+                floors: 2,
+                facing: 'East',
+                roof_style: 'Flat Modern',
+                status: 'submitted',
+                total_sqft: 2100,
+                layout_json: {
+                  buildable: { margins: { front: 3, rear: 2, sides: 2 } },
+                  rooms: [{ name: 'Living & Dining' }],
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (url === '/admin/architects') {
+        return {
+          data: {
+            architects: [
+              {
+                id: 12,
+                full_name: 'Kavya Subramanian',
+                email: 'kavya@arch.in',
+                role: 'architect',
+                is_verified: false,
+                created_at: '2026-12-10T00:00:00Z',
+              },
+            ],
+          },
+        };
+      }
+      return { data: {} };
+    });
+
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: {
+        architect: {
+          id: 12,
+          full_name: 'Kavya Subramanian',
+          email: 'kavya@arch.in',
+          role: 'architect',
+          is_verified: true,
+        },
+      },
+    });
+
     renderAt('/admin', {
       token: 'jwt-admin',
       user: { id: 9, full_name: 'System Admin', email: 'admin@archgen.com', role: 'admin' },
     });
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Oakwood Duplex').length).toBeGreaterThan(0);
+    });
     expect(screen.getByRole('heading', { name: 'Submitted House Plans' })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Verify Architects/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText('Kavya Subramanian').length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledWith(
+        '/admin/architects/12/verify',
+        {},
+        expect.any(Object),
+      );
+    });
   });
 });

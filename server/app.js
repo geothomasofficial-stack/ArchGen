@@ -1,6 +1,8 @@
 import cors from 'cors';
 import express from 'express';
+import adminRoutes from './routes/adminRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import blueprintRoutes from './routes/blueprintRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 
 export function createApp() {
@@ -20,6 +22,8 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/projects', projectRoutes);
+  app.use('/api/blueprints', blueprintRoutes);
+  app.use('/api/admin', adminRoutes);
 
   return app;
 }

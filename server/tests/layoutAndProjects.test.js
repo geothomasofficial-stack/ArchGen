@@ -7,9 +7,11 @@ const { store, mockPool } = vi.hoisted(() => {
     projects: [],
     blueprints: [],
     stylings: [],
+    reviews: [],
     nextProjId: 1,
     nextBpId: 1,
     nextStyleId: 1,
+    nextReviewId: 1,
   };
 
   const runQuery = async (sql, params = []) => {
@@ -67,7 +69,36 @@ const { store, mockPool } = vi.hoisted(() => {
       return { rows: [row] };
     }
 
-    if (q.includes('FROM house_projects p LEFT JOIN LATERAL')) {
+    if (q.includes("WHERE p.status IN ('submitted', 'reviewed')")) {
+      const rows = data.projects
+        .filter((p) => p.status === 'submitted' || p.status === 'reviewed')
+        .map((p) => {
+          const bp = data.blueprints.find((b) => b.project_id === p.id);
+          const st = bp ? data.stylings.find((s) => s.blueprint_id === bp.id) : null;
+          const rv = data.reviews.find((r) => r.project_id === p.id);
+          return {
+            ...p,
+            owner_name: `Owner ${p.user_id}`,
+            owner_email: `owner${p.user_id}@example.com`,
+            blueprint_id: bp?.id ?? null,
+            version_num: bp?.version_num ?? null,
+            layout_json: bp?.layout_json ?? null,
+            total_sqft: bp?.total_sqft ?? null,
+            estimated_cost: bp?.estimated_cost ?? null,
+            ext_wall_color: st?.ext_wall_color ?? null,
+            int_wall_color: st?.int_wall_color ?? null,
+            roof_color: st?.roof_color ?? null,
+            floor_texture: st?.floor_texture ?? null,
+            review_rating: rv?.rating ?? null,
+            review_comments: rv?.comments ?? null,
+            reviewed_at: rv?.reviewed_at ?? null,
+            reviewer_name: rv ? 'Architect' : null,
+          };
+        });
+      return { rows };
+    }
+
+    if (q.includes('FROM house_projects p LEFT JOIN LATERAL') && q.includes('WHERE p.user_id = $1')) {
       const [userId] = params;
       const rows = data.projects
         .filter((p) => p.user_id === userId)
@@ -83,10 +114,70 @@ const { store, mockPool } = vi.hoisted(() => {
       return { rows };
     }
 
-    if (q.includes('FROM house_projects WHERE id = $1')) {
+    if (
+      q.includes('FROM house_projects') &&
+      (q.includes('WHERE id = $1') || q.includes('WHERE p.id = $1')) &&
+      q.startsWith('SELECT')
+    ) {
       const [id] = params;
       const found = data.projects.find((p) => p.id === id);
-      return { rows: found ? [found] : [] };
+      return { rows: found ? [{ ...found, owner_name: `Owner ${found.user_id}` }] : [] };
+    }
+
+    if (q.includes('FROM blueprints b JOIN house_projects p')) {
+      const [bpId] = params;
+      const bp = data.blueprints.find((b) => b.id === bpId);
+      if (!bp) return { rows: [] };
+      const proj = data.projects.find((p) => p.id === bp.project_id);
+      return { rows: [{ ...bp, user_id: proj?.user_id }] };
+    }
+
+    if (q.startsWith('UPDATE blueprints SET layout_json = $1::jsonb')) {
+      const [rawJson, totalSqFt, bpId] = params;
+      const bp = data.blueprints.find((b) => b.id === bpId);
+      if (!bp) return { rows: [] };
+      bp.layout_json = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+      bp.total_sqft = totalSqFt;
+      return { rows: [bp] };
+    }
+
+    if (q.startsWith('UPDATE styling_configs SET')) {
+      const [ext, intC, roof, tex, bpId] = params;
+      const st = data.stylings.find((s) => s.blueprint_id === bpId);
+      if (!st) return { rows: [] };
+      if (ext) st.ext_wall_color = ext;
+      if (intC) st.int_wall_color = intC;
+      if (roof) st.roof_color = roof;
+      if (tex) st.floor_texture = tex;
+      st.updated_at = new Date().toISOString();
+      return { rows: [st] };
+    }
+
+    if (q.startsWith('UPDATE house_projects SET status =')) {
+      const [projId] = params;
+      const proj = data.projects.find((p) => p.id === projId);
+      if (!proj) return { rows: [] };
+      proj.status = q.includes("'submitted'") ? 'submitted' : 'reviewed';
+      return { rows: [proj] };
+    }
+
+    if (q.startsWith('INSERT INTO architect_reviews')) {
+      const [project_id, architect_id, rating, comments] = params;
+      const row = {
+        id: data.nextReviewId++,
+        project_id,
+        architect_id,
+        rating,
+        comments,
+        reviewed_at: new Date().toISOString(),
+      };
+      data.reviews.push(row);
+      return { rows: [row] };
+    }
+
+    if (q.includes('FROM architect_reviews ar')) {
+      const [projectId] = params;
+      return { rows: data.reviews.filter((r) => r.project_id === projectId) };
     }
 
     if (q.includes('FROM blueprints WHERE project_id = $1')) {
@@ -114,9 +205,11 @@ const { store, mockPool } = vi.hoisted(() => {
       data.projects.length = 0;
       data.blueprints.length = 0;
       data.stylings.length = 0;
+      data.reviews.length = 0;
       data.nextProjId = 1;
       data.nextBpId = 1;
       data.nextStyleId = 1;
+      data.nextReviewId = 1;
     },
   };
 
@@ -378,5 +471,81 @@ describe('Projects API (/api/projects)', () => {
       .get('/api/projects/999')
       .set('Authorization', `Bearer ${user1Token}`);
     expect(notFoundGet.status).toBe(404);
+  });
+
+  it('updates blueprint layout, updates styling, submits project, and records architect review', async () => {
+    const createRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({
+        title: 'Banyan Villa',
+        plotWidth: 40,
+        plotLength: 60,
+        floors: 1,
+        facing: 'East',
+        bedrooms: 2,
+      });
+    const projId = createRes.body.project.id;
+    const bpId = createRes.body.blueprint.id;
+    const updatedLayout = {
+      ...createRes.body.blueprint.layout_json,
+      rooms: createRes.body.blueprint.layout_json.rooms.map((r, idx) =>
+        idx === 0 ? { ...r, name: 'Grand Living', w: r.w + 1, sqft: Math.round((r.w + 1) * r.d) } : r,
+      ),
+    };
+
+    const bpUpdate = await request(app)
+      .put(`/api/blueprints/${bpId}`)
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({ layout_json: updatedLayout });
+    expect(bpUpdate.status).toBe(200);
+    expect(bpUpdate.body.blueprint.layout_json.rooms[0].name).toBe('Grand Living');
+
+    const stylePatch = await request(app)
+      .patch(`/api/blueprints/${bpId}/style`)
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({ ext_wall_color: '#D6C7B2', floor_texture: 'granite' });
+    expect(stylePatch.status).toBe(200);
+    expect(stylePatch.body.styling.ext_wall_color).toBe('#D6C7B2');
+    expect(stylePatch.body.styling.floor_texture).toBe('granite');
+
+    const submitForbidden = await request(app)
+      .post(`/api/projects/${projId}/submit`)
+      .set('Authorization', `Bearer ${user2Token}`);
+    expect(submitForbidden.status).toBe(403);
+
+    const submitOk = await request(app)
+      .post(`/api/projects/${projId}/submit`)
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(submitOk.status).toBe(200);
+    expect(submitOk.body.project.status).toBe('submitted');
+
+    const archToken = jwt.sign({ userId: 30, role: 'architect' }, getJwtSecret());
+    const archList = await request(app)
+      .get('/api/projects')
+      .set('Authorization', `Bearer ${archToken}`);
+    expect(archList.status).toBe(200);
+    expect(archList.body.projects).toHaveLength(1);
+    expect(archList.body.projects[0].owner_name).toBe('Owner 10');
+
+    const userReviewForbidden = await request(app)
+      .post(`/api/projects/${projId}/reviews`)
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({ rating: 5, comments: 'Self review' });
+    expect(userReviewForbidden.status).toBe(403);
+
+    const reviewRes = await request(app)
+      .post(`/api/projects/${projId}/reviews`)
+      .set('Authorization', `Bearer ${archToken}`)
+      .send({ rating: 5, comments: 'Good setback clearance and cross ventilation.' });
+    expect(reviewRes.status).toBe(201);
+    expect(reviewRes.body.project.status).toBe('reviewed');
+    expect(reviewRes.body.review.rating).toBe(5);
+
+    const getWithReview = await request(app)
+      .get(`/api/projects/${projId}`)
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect(getWithReview.status).toBe(200);
+    expect(getWithReview.body.reviews).toHaveLength(1);
   });
 });

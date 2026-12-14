@@ -6,11 +6,14 @@ import {
   Circle,
   LayoutGrid,
   Palette,
+  Save,
   Send,
   Sparkles,
+  Star,
   Wand2,
   X,
 } from 'lucide-react';
+import apiClient, { getApiErrorMessage } from '../api/apiClient';
 import { Blueprint2D } from '../components/Blueprint2D';
 import { CadNavbar } from '../components/CadNavbar';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
@@ -65,7 +68,9 @@ export default function StudioPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [projectMeta, setProjectMeta] = useState(null);
+  const [blueprintMeta, setBlueprintMeta] = useState(null);
   const [layout, setLayout] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [viewportMode, setViewportMode] = useState('blueprint');
 
@@ -75,6 +80,8 @@ export default function StudioPage() {
   const [floorTexture, setFloorTexture] = useState('wood');
 
   const [justSaved, setJustSaved] = useState(false);
+  const [savingLayout, setSavingLayout] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [aiInput, setAiInput] = useState('');
   const [toast, setToast] = useState(null);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -108,18 +115,16 @@ export default function StudioPage() {
         let targetId = projectIdParam;
 
         if (!targetId) {
-          const listRes = await fetch('/api/projects', {
+          const listRes = await apiClient.get('/projects', {
             headers: { Authorization: `Bearer ${token}` },
           });
-          if (!listRes.ok) {
-            throw new Error('Unable to load your saved projects.');
-          }
-          const listData = await listRes.json();
-          const first = listData?.projects?.[0];
+          const first = listRes.data?.projects?.[0];
           if (!first) {
             if (!cancelled) {
               setProjectMeta(null);
+              setBlueprintMeta(null);
               setLayout(null);
+              setReviews([]);
               setLoading(false);
             }
             return;
@@ -127,20 +132,21 @@ export default function StudioPage() {
           targetId = String(first.id);
         }
 
-        const res = await fetch(`/api/projects/${targetId}`, {
+        const res = await apiClient.get(`/projects/${targetId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error || 'Unable to load project blueprint.');
-        }
+        const data = res.data ?? {};
         if (cancelled) return;
 
         const bpLayout = data?.blueprint?.layout_json ?? null;
         setProjectMeta(data.project);
+        setBlueprintMeta(data.blueprint ?? null);
         setLayout(bpLayout);
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
         setSelectedRoomId(bpLayout?.rooms?.[0]?.id ?? '');
-        setSubmittedForReview(data?.project?.status === 'submitted');
+        setSubmittedForReview(
+          data?.project?.status === 'submitted' || data?.project?.status === 'reviewed',
+        );
 
         if (data?.styling) {
           setExteriorColor(findSwatch(EXTERIOR_SWATCHES, data.styling.ext_wall_color, EXTERIOR_SWATCHES[0]));
@@ -150,7 +156,7 @@ export default function StudioPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Unable to load studio data.');
+          setLoadError(getApiErrorMessage(err, 'Unable to load studio data.'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -168,23 +174,159 @@ export default function StudioPage() {
   const selectedRoom =
     roomsList.find((r) => r.id === selectedRoomId) ?? roomsList[0] ?? null;
 
-  const handleSaveProject = () => {
-    setJustSaved(true);
-    if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
-    savedTimerRef.current = window.setTimeout(() => setJustSaved(false), 1600);
-    showToast('Project state synchronized.');
-  };
+  const updateSelectedRoom = useCallback(
+    (patch) => {
+      if (!selectedRoom) return;
+      setLayout((prev) => {
+        if (!prev || !Array.isArray(prev.rooms)) return prev;
+        const maxPlotW = Number(prev.plotWidth) || 40;
+        const maxPlotL = Number(prev.plotLength) || 60;
+        const snapHalf = (v) => Math.round(v * 2) / 2;
 
-  const handleConfirmSubmit = (e) => {
+        const nextRooms = prev.rooms.map((room) => {
+          if (room.id !== selectedRoom.id) return room;
+          const nextW =
+            patch.w !== undefined ? Math.max(4, Math.min(maxPlotW - 4, snapHalf(Number(patch.w) || room.w))) : room.w;
+          const nextD =
+            patch.d !== undefined ? Math.max(4, Math.min(maxPlotL - 4, snapHalf(Number(patch.d) || room.d))) : room.d;
+          const nextX =
+            patch.x !== undefined
+              ? Math.max(0, Math.min(maxPlotW - nextW, snapHalf(Number(patch.x) || 0)))
+              : Math.min(room.x, Math.max(0, maxPlotW - nextW));
+          const nextY =
+            patch.y !== undefined
+              ? Math.max(0, Math.min(maxPlotL - nextD, snapHalf(Number(patch.y) || 0)))
+              : Math.min(room.y, Math.max(0, maxPlotL - nextD));
+          const nextName = patch.name !== undefined ? patch.name : room.name;
+
+          return {
+            ...room,
+            name: nextName,
+            x: nextX,
+            y: nextY,
+            w: nextW,
+            d: nextD,
+            sqft: Math.round(nextW * nextD),
+          };
+        });
+
+        const totalSqFt = Math.round(
+          nextRooms.reduce((sum, r) => sum + (Number(r.sqft) || r.w * r.d || 0), 0),
+        );
+
+        return {
+          ...prev,
+          rooms: nextRooms,
+          totalSqFt,
+        };
+      });
+    },
+    [selectedRoom],
+  );
+
+  const persistStyling = useCallback(
+    async (stylePatch) => {
+      if (!blueprintMeta?.id || !token) return;
+      try {
+        await apiClient.patch(`/blueprints/${blueprintMeta.id}/style`, stylePatch, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (err) {
+        showToast(getApiErrorMessage(err, 'Unable to save material selection.'), true);
+      }
+    },
+    [blueprintMeta?.id, token, showToast],
+  );
+
+  const handleSaveBlueprintLayout = useCallback(async () => {
+    if (!blueprintMeta?.id || !layout) return;
+    setSavingLayout(true);
+    try {
+      const res = await apiClient.put(
+        `/blueprints/${blueprintMeta.id}`,
+        { layout_json: layout },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (res.data?.blueprint) {
+        setBlueprintMeta(res.data.blueprint);
+      }
+      setJustSaved(true);
+      if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = window.setTimeout(() => setJustSaved(false), 1600);
+      showToast('Room layout saved to database.');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Unable to save blueprint layout.'), true);
+    } finally {
+      setSavingLayout(false);
+    }
+  }, [blueprintMeta?.id, layout, token, showToast]);
+
+  const handleSaveProject = useCallback(async () => {
+    if (!blueprintMeta?.id || !layout) return;
+    setSavingLayout(true);
+    try {
+      const [bpRes] = await Promise.all([
+        apiClient.put(
+          `/blueprints/${blueprintMeta.id}`,
+          { layout_json: layout },
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
+        apiClient.patch(
+          `/blueprints/${blueprintMeta.id}/style`,
+          {
+            ext_wall_color: exteriorColor.hex,
+            int_wall_color: interiorColor.hex,
+            roof_color: roofColor.hex,
+            floor_texture: floorTexture,
+          },
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
+      ]);
+      if (bpRes.data?.blueprint) {
+        setBlueprintMeta(bpRes.data.blueprint);
+      }
+      setJustSaved(true);
+      if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = window.setTimeout(() => setJustSaved(false), 1600);
+      showToast('Blueprint and materials saved to database.');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Unable to save project changes.'), true);
+    } finally {
+      setSavingLayout(false);
+    }
+  }, [
+    blueprintMeta?.id,
+    layout,
+    token,
+    exteriorColor.hex,
+    interiorColor.hex,
+    roofColor.hex,
+    floorTexture,
+    showToast,
+  ]);
+
+  const handleConfirmSubmit = async (e) => {
     e.preventDefault();
-    setSubmittedForReview(true);
-    setShowSubmitModal(false);
-    setArchitectNote('');
-    showToast(
-      architectNote.trim()
-        ? 'Plan and review note prepared for architect submission'
-        : 'Plan marked ready for architect review',
-    );
+    if (!projectMeta?.id) return;
+    setSubmittingReview(true);
+    try {
+      const res = await apiClient.post(
+        `/projects/${projectMeta.id}/submit`,
+        { note: architectNote.trim() },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (res.data?.project) {
+        setProjectMeta((prev) => ({ ...prev, ...res.data.project }));
+      }
+      setSubmittedForReview(true);
+      setShowSubmitModal(false);
+      setArchitectNote('');
+      showToast('Plan submitted to verified architects for feasibility review.');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Unable to submit plan for review.'), true);
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const handleAiAssistant = (e) => {
@@ -428,7 +570,10 @@ export default function StudioPage() {
                         key={sw.name}
                         type="button"
                         aria-label={`Exterior ${sw.name}`}
-                        onClick={() => setExteriorColor(sw)}
+                        onClick={() => {
+                          setExteriorColor(sw);
+                          persistStyling({ ext_wall_color: sw.hex });
+                        }}
                         style={{ backgroundColor: sw.hex }}
                         className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
                           active
@@ -459,7 +604,10 @@ export default function StudioPage() {
                         key={sw.name}
                         type="button"
                         aria-label={`Interior ${sw.name}`}
-                        onClick={() => setInteriorColor(sw)}
+                        onClick={() => {
+                          setInteriorColor(sw);
+                          persistStyling({ int_wall_color: sw.hex });
+                        }}
                         style={{ backgroundColor: sw.hex }}
                         className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
                           active
@@ -490,7 +638,10 @@ export default function StudioPage() {
                         key={sw.name}
                         type="button"
                         aria-label={`Roof ${sw.name}`}
-                        onClick={() => setRoofColor(sw)}
+                        onClick={() => {
+                          setRoofColor(sw);
+                          persistStyling({ roof_color: sw.hex });
+                        }}
                         style={{ backgroundColor: sw.hex }}
                         className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
                           active
@@ -532,7 +683,10 @@ export default function StudioPage() {
                       <button
                         key={tex.id}
                         type="button"
-                        onClick={() => setFloorTexture(tex.id)}
+                        onClick={() => {
+                          setFloorTexture(tex.id);
+                          persistStyling({ floor_texture: tex.id });
+                        }}
                         className={`rounded-md bg-dark-surface-container border p-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                           active ? 'border-[#06B6D4]' : 'border-[#1E293B] hover:border-[#06B6D4]'
                         }`}
@@ -562,18 +716,122 @@ export default function StudioPage() {
                 </div>
               </div>
 
-              {/* Selected Room Inspector */}
+              {/* Selected Room Inspector & 2D Editor */}
               {selectedRoom && (
-                <div className="rounded-md bg-dark-surface-container-lowest border border-[#1E293B] p-3 flex flex-col gap-1">
-                  <span className="font-mono text-[11px] text-[#06B6D4]">
-                    INSPECTING ZONE
-                  </span>
-                  <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
-                    {selectedRoom.name}
-                  </span>
-                  <span className="font-mono text-[12px] text-dark-on-surface-variant">
-                    {selectedRoom.w}&apos; × {selectedRoom.d}&apos; · {selectedRoom.sqft} Sq.Ft · Floor {selectedRoom.floor}
-                  </span>
+                <div className="rounded-md bg-dark-surface-container-lowest border border-[#1E293B] p-3 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                      ROOM EDITOR · FLOOR {selectedRoom.floor}
+                    </span>
+                    <span className="font-mono text-[11px] text-dark-on-surface-variant tabular-nums">
+                      {selectedRoom.sqft} Sq.Ft
+                    </span>
+                  </div>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      Room Label
+                    </span>
+                    <input
+                      type="text"
+                      aria-label="Room label"
+                      value={selectedRoom.name}
+                      onChange={(e) => updateSelectedRoom({ name: e.target.value })}
+                      className="rounded bg-dark-surface-container border border-[#1E293B] px-2.5 py-1.5 font-body text-[12px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                        Width (ft)
+                      </span>
+                      <input
+                        type="number"
+                        aria-label="Room width"
+                        min={4}
+                        step={0.5}
+                        value={selectedRoom.w}
+                        onChange={(e) => updateSelectedRoom({ w: e.target.value })}
+                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                        Depth (ft)
+                      </span>
+                      <input
+                        type="number"
+                        aria-label="Room depth"
+                        min={4}
+                        step={0.5}
+                        value={selectedRoom.d}
+                        onChange={(e) => updateSelectedRoom({ d: e.target.value })}
+                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                        Offset X (ft)
+                      </span>
+                      <input
+                        type="number"
+                        aria-label="Room X offset"
+                        min={0}
+                        step={0.5}
+                        value={selectedRoom.x}
+                        onChange={(e) => updateSelectedRoom({ x: e.target.value })}
+                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                        Offset Y (ft)
+                      </span>
+                      <input
+                        type="number"
+                        aria-label="Room Y offset"
+                        min={0}
+                        step={0.5}
+                        value={selectedRoom.y}
+                        onChange={(e) => updateSelectedRoom({ y: e.target.value })}
+                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingLayout}
+                    onClick={handleSaveBlueprintLayout}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary-container border border-[#06B6D4] text-dark-on-primary-container font-label text-[12px] font-medium hover:bg-[#06B6D4] hover:text-[#001F26] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{savingLayout ? 'Saving Layout...' : 'Save Room Layout'}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Architect Feasibility Review Feedback */}
+              {reviews.length > 0 && (
+                <div className="rounded-md bg-dark-surface-container border border-[#06B6D4]/50 p-3 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                      ARCHITECT REVIEW
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#06B6D4]">
+                      <Star className="w-3.5 h-3.5" fill="#06B6D4" aria-hidden="true" />
+                      {reviews[0].rating} / 5
+                    </span>
+                  </div>
+                  {reviews[0].architect_name && (
+                    <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      By {reviews[0].architect_name}
+                    </span>
+                  )}
+                  <p className="font-body text-[12px] text-[#F1F5F9]">
+                    {reviews[0].comments || 'Reviewed by architect.'}
+                  </p>
                 </div>
               )}
             </div>
@@ -647,9 +905,10 @@ export default function StudioPage() {
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container font-label text-[13px] font-medium cursor-pointer"
+                disabled={submittingReview}
+                className="px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container font-label text-[13px] font-medium disabled:opacity-60 cursor-pointer"
               >
-                Confirm Submission
+                {submittingReview ? 'Submitting...' : 'Confirm Submission'}
               </button>
             </div>
           </form>

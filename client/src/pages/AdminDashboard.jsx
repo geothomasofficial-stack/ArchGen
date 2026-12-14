@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BadgeCheck,
   CheckCircle2,
   ClipboardList,
   Compass,
+  ExternalLink,
   Plus,
   Search,
   Sliders,
@@ -11,14 +13,12 @@ import {
   View,
   X,
 } from 'lucide-react';
+import apiClient, { getApiErrorMessage } from '../api/apiClient';
 import { CadMassingViewport } from '../components/CadMassingViewport';
 import { CadNavbar } from '../components/CadNavbar';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
-import {
-  INITIAL_ADMIN_PROJECTS,
-  INITIAL_ARCHITECTS,
-  INITIAL_DESIGN_PRESETS,
-} from '../data/cadDefaults';
+import { useAuth } from '../context/authUtils';
+import { INITIAL_DESIGN_PRESETS } from '../data/cadDefaults';
 
 const VERDICT_OPTIONS = [
   { id: 'workable', label: 'Workable' },
@@ -26,14 +26,78 @@ const VERDICT_OPTIONS = [
   { id: 'not_feasible', label: 'Not Feasible' },
 ];
 
-export default function AdminDashboard() {
-  const [section, setSection] = useState('projects');
-  const [projects, setProjects] = useState(INITIAL_ADMIN_PROJECTS);
-  const [architects, setArchitects] = useState(INITIAL_ARCHITECTS);
-  const [presets, setPresets] = useState(INITIAL_DESIGN_PRESETS);
+function parseVerdictAndComment(rawComments) {
+  const text = String(rawComments ?? '');
+  const match = text.match(/^\[Verdict:\s*([a-z_]+)\]\s*(.*)$/is);
+  if (!match) {
+    return { verdict: 'workable', feedback: text };
+  }
+  return {
+    verdict: match[1].toLowerCase(),
+    feedback: match[2] ?? '',
+  };
+}
 
-  const [activeProjectId, setActiveProjectId] = useState('cedar');
-  const [activeArchitectId, setActiveArchitectId] = useState('arch-kavya');
+function mapApiProjectToDashboard(p) {
+  const margins = p.layout_json?.buildable?.margins;
+  const parsed = parseVerdictAndComment(p.review_comments);
+  const rooms = Array.isArray(p.layout_json?.rooms)
+    ? p.layout_json.rooms.map((r) => r.name)
+    : [];
+
+  return {
+    id: p.id,
+    name: p.title,
+    homeowner: p.owner_name || p.owner_email || 'Homeowner',
+    facing: `${p.facing || 'East'} Facing`,
+    plotWidth: Number(p.plot_width) || 40,
+    plotDepth: Number(p.plot_length) || 60,
+    plotSize: `${Number(p.plot_width) || 40} × ${Number(p.plot_length) || 60} ft`,
+    totalSqFt: Number(p.total_sqft) || Number(p.layout_json?.totalSqFt) || 0,
+    floors: Number(p.floors) === 2 ? 'G+1' : 'Ground',
+    roofStyle: p.roof_style || 'Flat Modern',
+    status: p.status === 'reviewed' ? 'Reviewed' : 'Submitted',
+    verdict: parsed.verdict,
+    rating: Number(p.review_rating) || 4,
+    feedback: parsed.feedback,
+    reviewerName: p.reviewer_name || '',
+    setbacks: {
+      front: margins?.front ?? 3,
+      rear: margins?.rear ?? 2,
+      left: margins?.sides ?? 2,
+      right: margins?.sides ?? 2,
+    },
+    rooms,
+  };
+}
+
+function mapApiArchitect(a) {
+  return {
+    id: a.id,
+    name: a.full_name,
+    email: a.email,
+    licenseNumber: `ARCH-${String(a.id).padStart(4, '0')}`,
+    city: a.email,
+    status: a.is_verified ? 'Verified' : 'Pending',
+    isVerified: Boolean(a.is_verified),
+    createdAt: a.created_at,
+  };
+}
+
+export default function AdminDashboard() {
+  const { token, user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const isArchitect = user?.role === 'architect';
+
+  const [section, setSection] = useState('projects');
+  const [projects, setProjects] = useState([]);
+  const [architects, setArchitects] = useState([]);
+  const [presets, setPresets] = useState(INITIAL_DESIGN_PRESETS);
+  const [loadingData, setLoadingData] = useState(true);
+  const [apiError, setApiError] = useState('');
+
+  const [activeProjectId, setActiveProjectId] = useState(null);
+  const [activeArchitectId, setActiveArchitectId] = useState(null);
   const [projectSearch, setProjectSearch] = useState('');
   const [projectStatusFilter, setProjectStatusFilter] = useState('All');
   const [archFilter, setArchFilter] = useState('All');
@@ -41,15 +105,66 @@ export default function AdminDashboard() {
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
   const activeArchitect = architects.find((a) => a.id === activeArchitectId) ?? null;
 
-  const [ratingDraft, setRatingDraft] = useState(activeProject?.rating ?? 4);
-  const [verdictDraft, setVerdictDraft] = useState(activeProject?.verdict ?? 'workable');
-  const [feedbackDraft, setFeedbackDraft] = useState(activeProject?.feedback ?? '');
+  const [ratingDraft, setRatingDraft] = useState(4);
+  const [verdictDraft, setVerdictDraft] = useState('workable');
+  const [feedbackDraft, setFeedbackDraft] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSavedNotice, setReviewSavedNotice] = useState(false);
+  const [verifyingId, setVerifyingId] = useState(null);
 
   const [newPresetName, setNewPresetName] = useState('');
   const [newPresetKind, setNewPresetKind] = useState('color');
   const [newPresetValue, setNewPresetValue] = useState('#06B6D4');
   const [presetSavedNotice, setPresetSavedNotice] = useState(false);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+
+    async function loadDashboard() {
+      setLoadingData(true);
+      setApiError('');
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const projReq = apiClient.get('/projects', { headers });
+        const archReq = isAdmin ? apiClient.get('/admin/architects', { headers }) : Promise.resolve(null);
+
+        const [projRes, archRes] = await Promise.all([projReq, archReq]);
+        if (cancelled) return;
+
+        const mappedProjects = Array.isArray(projRes?.data?.projects)
+          ? projRes.data.projects.map(mapApiProjectToDashboard)
+          : [];
+        setProjects(mappedProjects);
+        if (mappedProjects.length > 0) {
+          const first = mappedProjects[0];
+          setActiveProjectId(first.id);
+          setRatingDraft(first.rating);
+          setVerdictDraft(first.verdict || 'workable');
+          setFeedbackDraft(first.feedback || '');
+        }
+
+        if (archRes?.data?.architects) {
+          const mappedArchs = archRes.data.architects.map(mapApiArchitect);
+          setArchitects(mappedArchs);
+          if (mappedArchs.length > 0) {
+            setActiveArchitectId(mappedArchs[0].id);
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setApiError(getApiErrorMessage(err, 'Unable to load dashboard records.'));
+        }
+      } finally {
+        if (!cancelled) setLoadingData(false);
+      }
+    }
+
+    loadDashboard();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, isAdmin]);
 
   const pendingProjectsCount = projects.filter((p) => p.status === 'Submitted').length;
   const reviewedProjectsCount = projects.filter((p) => p.status === 'Reviewed').length;
@@ -61,31 +176,75 @@ export default function AdminDashboard() {
     setVerdictDraft(project.verdict || 'workable');
     setFeedbackDraft(project.feedback);
     setReviewSavedNotice(false);
+    setApiError('');
   };
 
-  const handleSubmitReview = () => {
+  const handleSubmitReview = async () => {
     if (!activeProject) return;
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === activeProject.id
-          ? {
-              ...p,
-              rating: ratingDraft,
-              verdict: verdictDraft,
-              feedback: feedbackDraft.trim(),
-              status: 'Reviewed',
-            }
-          : p,
-      ),
-    );
-    setReviewSavedNotice(true);
-    window.setTimeout(() => setReviewSavedNotice(false), 1800);
+    if (!isArchitect) {
+      setApiError('Only verified architect accounts can submit feasibility reviews.');
+      return;
+    }
+
+    setSubmittingReview(true);
+    setApiError('');
+    try {
+      const formattedComments = `[Verdict: ${verdictDraft}] ${feedbackDraft.trim()}`.trim();
+      await apiClient.post(
+        `/projects/${activeProject.id}/reviews`,
+        { rating: ratingDraft, comments: formattedComments },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === activeProject.id
+            ? {
+                ...p,
+                rating: ratingDraft,
+                verdict: verdictDraft,
+                feedback: feedbackDraft.trim(),
+                status: 'Reviewed',
+              }
+            : p,
+        ),
+      );
+      setReviewSavedNotice(true);
+      window.setTimeout(() => setReviewSavedNotice(false), 1800);
+    } catch (err) {
+      setApiError(getApiErrorMessage(err, 'Unable to submit feasibility review.'));
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
-  const handleArchitectDecision = (archId, nextStatus) => {
-    setArchitects((prev) =>
-      prev.map((a) => (a.id === archId ? { ...a, status: nextStatus } : a)),
-    );
+  const handleVerifyArchitect = async (archId) => {
+    if (!isAdmin) return;
+    setVerifyingId(archId);
+    setApiError('');
+    try {
+      const res = await apiClient.patch(
+        `/admin/architects/${archId}/verify`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const updated = res.data?.architect;
+      setArchitects((prev) =>
+        prev.map((a) =>
+          a.id === archId
+            ? {
+                ...a,
+                status: updated?.is_verified === false ? 'Pending' : 'Verified',
+                isVerified: true,
+              }
+            : a,
+        ),
+      );
+    } catch (err) {
+      setApiError(getApiErrorMessage(err, 'Unable to verify architect account.'));
+    } finally {
+      setVerifyingId(null);
+    }
   };
 
   const handleTogglePreset = (presetId) => {
@@ -169,21 +328,23 @@ export default function AdminDashboard() {
               <span className="font-mono text-[12px] tabular-nums">{projects.length}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setSection('architects')}
-              className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-left transition-colors cursor-pointer ${
-                section === 'architects'
-                  ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
-                  : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <BadgeCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="font-label text-[13px] font-medium">Verify Architects</span>
-              </div>
-              <span className="font-mono text-[12px] tabular-nums">{pendingArchitectsCount}</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setSection('architects')}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded border text-left transition-colors cursor-pointer ${
+                  section === 'architects'
+                    ? 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                    : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:border-[#06B6D4] hover:text-[#F1F5F9]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <BadgeCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="font-label text-[13px] font-medium">Verify Architects</span>
+                </div>
+                <span className="font-mono text-[12px] tabular-nums">{pendingArchitectsCount}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -235,6 +396,15 @@ export default function AdminDashboard() {
             section === 'presets' ? 'lg:col-span-2' : ''
           }`}
         >
+          {apiError && (
+            <div
+              role="alert"
+              className="rounded border border-error/60 bg-error/15 px-3 py-2 font-body text-[12px] text-red-200"
+            >
+              {apiError}
+            </div>
+          )}
+
           {section === 'projects' && (
             <>
               <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
@@ -308,6 +478,20 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
+                    {loadingData && (
+                      <tr>
+                        <td colSpan={6} className="py-6 px-4 text-center font-mono text-[12px] text-dark-on-surface-variant">
+                          Loading submitted projects from database...
+                        </td>
+                      </tr>
+                    )}
+                    {!loadingData && filteredProjects.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-6 px-4 text-center font-body text-[13px] text-dark-on-surface-variant">
+                          No submitted or reviewed projects match the current filter.
+                        </td>
+                      </tr>
+                    )}
                     {filteredProjects.map((project) => {
                       const isActive = project.id === activeProjectId;
                       const isReviewed = project.status === 'Reviewed';
@@ -368,7 +552,7 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {section === 'architects' && (
+          {section === 'architects' && isAdmin && (
             <>
               <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
                 <div className="flex flex-col gap-1">
@@ -376,12 +560,12 @@ export default function AdminDashboard() {
                     Verify Architects
                   </h2>
                   <p className="font-body text-[12px] text-dark-on-surface-variant">
-                    Approve or reject pending architect registrations before enabling review access.
+                    Approve pending architect registrations before enabling review sign-in.
                   </p>
                 </div>
 
                 <div className="inline-flex items-center p-0.5 rounded bg-dark-surface-container-low border border-[#1E293B] self-start">
-                  {['All', 'Pending', 'Verified', 'Rejected'].map((tab) => (
+                  {['All', 'Pending', 'Verified'].map((tab) => (
                     <button
                       key={tab}
                       type="button"
@@ -406,20 +590,27 @@ export default function AdminDashboard() {
                         Architect Name
                       </th>
                       <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Registration ID
+                        Account ID
                       </th>
                       <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Location
+                        Email
                       </th>
                       <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Status
                       </th>
                       <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Actions
+                        Action
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
+                    {filteredArchitects.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-6 px-4 text-center font-body text-[13px] text-dark-on-surface-variant">
+                          No architect accounts found.
+                        </td>
+                      </tr>
+                    )}
                     {filteredArchitects.map((arch) => {
                       const active = arch.id === activeArchitectId;
                       return (
@@ -437,44 +628,35 @@ export default function AdminDashboard() {
                             {arch.licenseNumber}
                           </td>
                           <td className="py-3 px-3 font-body text-[13px] text-dark-on-surface-variant whitespace-nowrap">
-                            {arch.city}
+                            {arch.email}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-[11px] font-medium ${
                                 arch.status === 'Verified'
                                   ? 'bg-success text-on-success'
-                                  : arch.status === 'Rejected'
-                                    ? 'bg-error text-on-error'
-                                    : 'bg-warning text-on-warning'
+                                  : 'bg-warning text-on-warning'
                               }`}
                             >
                               {arch.status}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                            {!arch.isVerified ? (
                               <button
                                 type="button"
+                                disabled={verifyingId === arch.id}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleArchitectDecision(arch.id, 'Verified');
+                                  handleVerifyArchitect(arch.id);
                                 }}
-                                className="px-2.5 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[11px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[11px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 cursor-pointer"
                               >
-                                Approve
+                                {verifyingId === arch.id ? 'Verifying...' : 'Approve'}
                               </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleArchitectDecision(arch.id, 'Rejected');
-                                }}
-                                className="px-2.5 py-1 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:border-error hover:text-red-300 font-label text-[11px] cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            </div>
+                            ) : (
+                              <span className="font-mono text-[11px] text-success">Approved</span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -680,6 +862,14 @@ export default function AdminDashboard() {
 
               <CadMassingViewport project={activeProject} />
 
+              <Link
+                to={`/studio?projectId=${activeProject.id}`}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container border border-[#1E293B] text-[#06B6D4] hover:border-[#06B6D4] font-label text-[12px] font-medium transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Inspect Full 2D/3D Studio</span>
+              </Link>
+
               <DisclaimerBanner compact />
 
               <div className="flex flex-col gap-1.5 border-b border-[#1E293B] pb-3">
@@ -773,21 +963,30 @@ export default function AdminDashboard() {
             <div className="p-4 border-t border-[#1E293B] bg-dark-surface-container-low shrink-0">
               <button
                 type="button"
+                disabled={submittingReview || !isArchitect}
                 onClick={handleSubmitReview}
-                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded font-label text-[14px] font-medium transition-colors cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded font-label text-[14px] font-medium transition-colors disabled:opacity-60 cursor-pointer ${
                   reviewSavedNotice
                     ? 'bg-success text-on-success'
                     : 'bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                <span>{reviewSavedNotice ? 'Review Submitted' : 'Submit Feasibility Review'}</span>
+                <span>
+                  {!isArchitect
+                    ? 'Architect Role Required to Review'
+                    : submittingReview
+                      ? 'Submitting Review...'
+                      : reviewSavedNotice
+                        ? 'Review Submitted'
+                        : 'Submit Feasibility Review'}
+                </span>
               </button>
             </div>
           </aside>
         )}
 
-        {section === 'architects' && activeArchitect && (
+        {section === 'architects' && isAdmin && activeArchitect && (
           <aside
             aria-label="Architect verification drawer"
             className="bg-dark-surface-container-low border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0"
@@ -801,48 +1000,40 @@ export default function AdminDashboard() {
                   {activeArchitect.name}
                 </h3>
                 <span className="font-mono text-[12px] text-dark-on-surface-variant">
-                  {activeArchitect.licenseNumber} · {activeArchitect.city}
+                  {activeArchitect.licenseNumber} · {activeArchitect.email}
                 </span>
               </div>
 
               <div className="flex flex-col gap-2 text-[13px]">
                 <div className="flex justify-between">
-                  <span className="text-dark-on-surface-variant">Experience</span>
+                  <span className="text-dark-on-surface-variant">Verification Status</span>
                   <span className="font-mono text-[#F1F5F9]">
-                    {activeArchitect.experienceYears} Years
+                    {activeArchitect.status}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-dark-on-surface-variant">Specialization</span>
-                  <span className="text-[#F1F5F9] text-right max-w-50">
-                    {activeArchitect.specialization}
+                  <span className="text-dark-on-surface-variant">Registered</span>
+                  <span className="font-mono text-[#F1F5F9]">
+                    {activeArchitect.createdAt
+                      ? new Date(activeArchitect.createdAt).toLocaleDateString()
+                      : 'N/A'}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-dark-on-surface-variant">Portfolio</span>
-                  <span className="font-mono text-[#06B6D4]">{activeArchitect.portfolioUrl}</span>
-                </div>
-              </div>
-
-              <div className="rounded bg-dark-surface-container-lowest border border-[#1E293B] p-3 font-body text-[12px] text-dark-on-surface-variant">
-                {activeArchitect.notes}
               </div>
             </div>
 
             <div className="p-4 border-t border-[#1E293B] flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleArchitectDecision(activeArchitect.id, 'Verified')}
-                className="flex-1 px-3 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                disabled={activeArchitect.isVerified || verifyingId === activeArchitect.id}
+                onClick={() => handleVerifyArchitect(activeArchitect.id)}
+                className="flex-1 px-3 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 cursor-pointer"
               >
-                Approve Architect
-              </button>
-              <button
-                type="button"
-                onClick={() => handleArchitectDecision(activeArchitect.id, 'Rejected')}
-                className="px-3 py-2 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:border-error hover:text-red-300 font-label text-[13px] cursor-pointer"
-              >
-                Reject
+                {activeArchitect.isVerified
+                  ? 'Architect Verified'
+                  : verifyingId === activeArchitect.id
+                    ? 'Verifying...'
+                    : 'Approve Architect'}
               </button>
             </div>
           </aside>

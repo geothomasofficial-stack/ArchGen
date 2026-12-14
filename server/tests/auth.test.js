@@ -70,6 +70,39 @@ const { mockUsers, mockPool } = vi.hoisted(() => {
         };
       }
 
+      if (normalized.includes("FROM users WHERE role = 'architect'")) {
+        const rows = users
+          .filter((u) => u.role === 'architect')
+          .map((u) => ({
+            id: u.id,
+            full_name: u.full_name,
+            email: u.email,
+            role: u.role,
+            is_verified: u.is_verified,
+            created_at: u.created_at,
+          }));
+        return { rows };
+      }
+
+      if (normalized.startsWith("UPDATE users SET is_verified = TRUE WHERE id = $1 AND role = 'architect'")) {
+        const [id] = params;
+        const found = users.find((u) => u.id === id && u.role === 'architect');
+        if (!found) return { rows: [] };
+        found.is_verified = true;
+        return {
+          rows: [
+            {
+              id: found.id,
+              full_name: found.full_name,
+              email: found.email,
+              role: found.role,
+              is_verified: found.is_verified,
+              created_at: found.created_at,
+            },
+          ],
+        };
+      }
+
       return { rows: [] };
     }),
     _reset: () => {
@@ -252,5 +285,43 @@ describe('Auth API & Role Middleware', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(allowedAdmin.status).toBe(200);
     expect(allowedAdmin.body.user.role).toBe('admin');
+  });
+
+  it('allows admin to list and verify pending architects via /api/admin/architects', async () => {
+    const regArch = await request(app).post('/api/auth/register').send({
+      full_name: 'Vikram Rao',
+      email: 'vikram@arch.in',
+      password: 'password123',
+      role: 'architect',
+    });
+    expect(regArch.status).toBe(201);
+    const archId = regArch.body.user.id;
+
+    const userToken = jwt.sign({ userId: 10, role: 'user' }, getJwtSecret());
+    const forbidden = await request(app)
+      .get('/api/admin/architects')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(forbidden.status).toBe(403);
+
+    const adminToken = jwt.sign({ userId: 99, role: 'admin' }, getJwtSecret());
+    const listRes = await request(app)
+      .get('/api/admin/architects')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.architects).toHaveLength(1);
+    expect(listRes.body.architects[0].is_verified).toBe(false);
+
+    const verifyRes = await request(app)
+      .patch(`/api/admin/architects/${archId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.architect.is_verified).toBe(true);
+
+    const loginVerified = await request(app).post('/api/auth/login').send({
+      email: 'vikram@arch.in',
+      password: 'password123',
+    });
+    expect(loginVerified.status).toBe(200);
+    expect(loginVerified.body.token).toBeTruthy();
   });
 });
