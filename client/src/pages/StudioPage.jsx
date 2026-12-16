@@ -20,7 +20,6 @@ import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { Viewport3D } from '../components/Viewport3D';
 import { useAuth } from '../context/authUtils';
 import {
-  DEFAULT_STUDIO_ROOMS,
   EXTERIOR_SWATCHES,
   FLOOR_TEXTURES,
   INTERIOR_SWATCHES,
@@ -35,10 +34,10 @@ function findSwatch(swatches, hex, fallback) {
 
 function mapLayoutRoomsTo3DRooms(layout) {
   const rooms = layout?.rooms;
-  if (!Array.isArray(rooms) || rooms.length === 0) return DEFAULT_STUDIO_ROOMS;
+  if (!Array.isArray(rooms) || rooms.length === 0) return [];
 
-  const pw = Number(layout.plotWidth) || 40;
-  const pl = Number(layout.plotLength) || 60;
+  const pw = Number(layout.plotWidth) || 0;
+  const pl = Number(layout.plotLength) || 0;
 
   return rooms.map((r) => {
     const floorTag = r.floor === 2 ? 'upper' : 'ground';
@@ -48,14 +47,18 @@ function mapLayoutRoomsTo3DRooms(layout) {
     return {
       id: r.id,
       name: r.name,
+      type: r.type,
       sqft: r.sqft ?? Math.round(r.w * r.d),
       widthFt: r.w,
       lengthFt: r.d,
       dimensionsLabel: `${r.w}' × ${r.d}'`,
       levelLabel: r.floor === 2 ? 'G+1' : 'Ground',
       floor: floorTag,
+      floorNum: r.floor === 2 ? 2 : 1,
       center3D: [cx, cy, cz],
       planRect: { x: r.x, y: r.y, w: r.w, h: r.d },
+      doors: r.doors,
+      windows: r.windows,
     };
   });
 }
@@ -83,6 +86,9 @@ export default function StudioPage() {
   const [savingLayout, setSavingLayout] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState(null);
+  const [applyingAiStyle, setApplyingAiStyle] = useState(false);
   const [toast, setToast] = useState(null);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [architectNote, setArchitectNote] = useState('');
@@ -329,19 +335,72 @@ export default function StudioPage() {
     }
   };
 
-  const handleAiAssistant = (e) => {
+  const handleAiAssistant = async (e) => {
     e.preventDefault();
     const trimmed = aiInput.trim();
-    if (!trimmed) return;
-    const lower = trimmed.toLowerCase();
-    if (lower.includes('color') || lower.includes('colour') || lower.includes('palette')) {
-      showToast('Suggested preset palette: Sandstone exterior + Warm Linen interior + Clay Tile roof.');
-    } else {
-      showToast(
-        `Layout summary: ${selectedRoom?.name ?? 'Selected zone'} (${selectedRoom ? `${selectedRoom.w}' × ${selectedRoom.d}'` : ''}) connects cleanly to primary circulation.`,
+    if (!trimmed || !blueprintMeta?.id || aiLoading) return;
+
+    setAiLoading(true);
+    try {
+      const res = await apiClient.post(
+        `/blueprints/${blueprintMeta.id}/ai-suggest`,
+        {
+          prompt: trimmed,
+          layout_json: layout,
+          styling_configs: {
+            ext_wall_color: exteriorColor.hex,
+            int_wall_color: interiorColor.hex,
+            roof_color: roofColor.hex,
+            floor_texture: floorTexture,
+          },
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
       );
+
+      if (res.data?.suggestion) {
+        setAiSuggestion({
+          source: res.data.source || 'deterministic',
+          ...res.data.suggestion,
+        });
+      }
+      setAiInput('');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Unable to get AI design suggestion.'), true);
+    } finally {
+      setAiLoading(false);
     }
-    setAiInput('');
+  };
+
+  const handleApplySuggestedColors = async () => {
+    if (!aiSuggestion || !blueprintMeta?.id) return;
+    const nextExt = findSwatch(EXTERIOR_SWATCHES, aiSuggestion.ext_wall_color, exteriorColor);
+    const nextInt = findSwatch(INTERIOR_SWATCHES, aiSuggestion.int_wall_color, interiorColor);
+    const nextRoof = findSwatch(ROOF_SWATCHES, aiSuggestion.roof_color, roofColor);
+    const nextTex = aiSuggestion.floor_texture || floorTexture;
+
+    setExteriorColor(nextExt);
+    setInteriorColor(nextInt);
+    setRoofColor(nextRoof);
+    setFloorTexture(nextTex);
+
+    setApplyingAiStyle(true);
+    try {
+      await apiClient.patch(
+        `/blueprints/${blueprintMeta.id}/style`,
+        {
+          ext_wall_color: nextExt.hex,
+          int_wall_color: nextInt.hex,
+          roof_color: nextRoof.hex,
+          floor_texture: nextTex,
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      showToast('Suggested colors applied and saved.');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Unable to save suggested colors.'), true);
+    } finally {
+      setApplyingAiStyle(false);
+    }
   };
 
   if (loading) {
@@ -461,7 +520,15 @@ export default function StudioPage() {
                   <button
                     key={modeItem.id}
                     type="button"
-                    onClick={() => setViewportMode(modeItem.id)}
+                    onClick={() => {
+                      if (modeItem.id === 'walk' && viewportMode !== 'walk') {
+                        const living =
+                          roomsList.find((r) => r.id === 'living' || /living/i.test(r.name || '')) ??
+                          roomsList[0];
+                        if (living) setSelectedRoomId(living.id);
+                      }
+                      setViewportMode(modeItem.id);
+                    }}
                     className={`whitespace-nowrap px-3 py-1 rounded-full font-label text-[12px] font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#06B6D4] text-[#001F26]'
@@ -494,6 +561,7 @@ export default function StudioPage() {
               mode={viewportMode}
               selectedRoomId={selectedRoom?.id}
               rooms={rooms3D}
+              layout={layout}
               exteriorHex={exteriorColor.hex}
               interiorHex={interiorColor.hex}
               roofHex={roofColor.hex}
@@ -515,6 +583,74 @@ export default function StudioPage() {
             </div>
           )}
 
+          {/* AI Architectural Explanation & Palette Suggestion Card */}
+          {aiSuggestion && (
+            <div
+              role="region"
+              aria-label="AI architectural suggestion"
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-2rem)] max-w-xl rounded-md bg-dark-surface-container-low/95 border border-[#06B6D4] p-3.5 shadow-lg flex flex-col gap-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
+                  <span className="font-mono text-[11px] text-[#06B6D4]">
+                    AI ARCHITECT ASSISTANT ·{' '}
+                    {aiSuggestion.source === 'gemini' ? 'GEMINI 2.5' : 'PRESET ENGINE'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss AI suggestion"
+                  onClick={() => setAiSuggestion(null)}
+                  className="text-dark-on-surface-variant hover:text-[#F1F5F9] cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="font-body text-[12px] leading-5 text-[#F1F5F9]">
+                {aiSuggestion.explanation}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#1E293B]">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-dark-on-surface-variant">
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      style={{ backgroundColor: aiSuggestion.ext_wall_color }}
+                    />
+                    Ext
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      style={{ backgroundColor: aiSuggestion.int_wall_color }}
+                    />
+                    Int
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      style={{ backgroundColor: aiSuggestion.roof_color }}
+                    />
+                    Roof
+                  </span>
+                  <span className="uppercase text-[#06B6D4]">{aiSuggestion.floor_texture}</span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={applyingAiStyle}
+                  onClick={handleApplySuggestedColors}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[12px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{applyingAiStyle ? 'Applying...' : 'Apply Suggested Colors'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Optional AI Assistant Bar */}
           <form
             onSubmit={handleAiAssistant}
@@ -526,14 +662,15 @@ export default function StudioPage() {
                 type="text"
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
-                placeholder="Optional AI: explain this layout or suggest preset colours..."
+                placeholder="Ask AI to explain layout or suggest a color palette..."
                 aria-label="Optional AI design assistant"
                 className="flex-1 bg-transparent border-0 p-1 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
               />
               <button
                 type="submit"
+                disabled={aiLoading}
                 aria-label="Ask AI assistant"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
               >
                 <ArrowUp className="w-4 h-4" aria-hidden="true" />
               </button>

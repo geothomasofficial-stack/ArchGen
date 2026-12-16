@@ -1,3 +1,4 @@
+import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import express from 'express';
 import pool from '../config/db.js';
 import { authorizeRole, verifyToken } from '../middleware/authMiddleware.js';
@@ -318,5 +319,269 @@ router.post('/:id/reviews', authorizeRole('architect'), async (req, res) => {
     client.release();
   }
 });
+
+const STUDIO_EXTERIOR_COLORS = ['#E2E8F0', '#D6C7B2', '#475569', '#9A4A3A', '#647A6E'];
+const STUDIO_INTERIOR_COLORS = ['#F8FAFC', '#EDE8DF', '#CBD5E1', '#D1DBD5', '#1E293B'];
+const STUDIO_ROOF_COLORS = ['#1E293B', '#9A3412', '#475569', '#0E7490', '#0F172A'];
+const STUDIO_FLOOR_TEXTURES = new Set(['wood', 'tile', 'granite']);
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+function buildLayoutSummaryText(layoutJson) {
+  const rooms = Array.isArray(layoutJson?.rooms) ? layoutJson.rooms : [];
+  const plotW = layoutJson?.plotWidth ?? '40';
+  const plotL = layoutJson?.plotLength ?? '60';
+  const floors = layoutJson?.floors ?? 1;
+  const facing = layoutJson?.facing ?? 'East';
+  const totalSqFt = layoutJson?.totalSqFt ?? rooms.reduce((s, r) => s + (Number(r.sqft) || 0), 0);
+  const bedCount = rooms.filter((r) => r.type === 'bedroom' || /bed/i.test(r.name || '')).length;
+  return {
+    plotW,
+    plotL,
+    floors,
+    facing,
+    totalSqFt,
+    roomCount: rooms.length,
+    bedCount,
+  };
+}
+
+export function buildDeterministicAiSuggestion(prompt, layoutJson, stylingConfigs) {
+  const lower = String(prompt || '').toLowerCase();
+  const summary = buildLayoutSummaryText(layoutJson);
+
+  let palette = {
+    ext_wall_color: stylingConfigs?.ext_wall_color || '#E2E8F0',
+    int_wall_color: stylingConfigs?.int_wall_color || '#F8FAFC',
+    roof_color: stylingConfigs?.roof_color || '#1E293B',
+    floor_texture: STUDIO_FLOOR_TEXTURES.has(stylingConfigs?.floor_texture)
+      ? stylingConfigs.floor_texture
+      : 'wood',
+    themeLabel: 'balanced architectural',
+  };
+
+  if (/kerala|terracotta|warm|traditional|clay|tropical|monsoon/.test(lower)) {
+    palette = {
+      ext_wall_color: '#9A4A3A',
+      int_wall_color: '#EDE8DF',
+      roof_color: '#9A3412',
+      floor_texture: 'wood',
+      themeLabel: 'warm Kerala terracotta and linen',
+    };
+  } else if (/modern|slate|dark|minimal|monochrome|contemporary/.test(lower)) {
+    palette = {
+      ext_wall_color: '#475569',
+      int_wall_color: '#F8FAFC',
+      roof_color: '#0F172A',
+      floor_texture: 'granite',
+      themeLabel: 'modern slate and honed granite',
+    };
+  } else if (/coastal|sage|green|cool|calm|nature|breeze/.test(lower)) {
+    palette = {
+      ext_wall_color: '#647A6E',
+      int_wall_color: '#D1DBD5',
+      roof_color: '#0E7490',
+      floor_texture: 'tile',
+      themeLabel: 'cool coastal sage and porcelain tile',
+    };
+  } else if (/sand|beige|earthy|bright|light|classic/.test(lower)) {
+    palette = {
+      ext_wall_color: '#D6C7B2',
+      int_wall_color: '#EDE8DF',
+      roof_color: '#1E293B',
+      floor_texture: 'wood',
+      themeLabel: 'earthy sandstone and warm oak',
+    };
+  } else if (/explain|layout|plan|flow|circulation|room|summary/.test(lower)) {
+    palette = {
+      ext_wall_color: stylingConfigs?.ext_wall_color || '#D6C7B2',
+      int_wall_color: stylingConfigs?.int_wall_color || '#F8FAFC',
+      roof_color: stylingConfigs?.roof_color || '#1E293B',
+      floor_texture: STUDIO_FLOOR_TEXTURES.has(stylingConfigs?.floor_texture)
+        ? stylingConfigs.floor_texture
+        : 'tile',
+      themeLabel: 'bright neutral',
+    };
+  }
+
+  const floorLabel = summary.floors === 2 ? '2-floor (G+1)' : 'single-floor';
+  const explanation =
+    `This ${floorLabel} ${summary.facing}-facing layout spans ${summary.totalSqFt.toLocaleString()} Sq.Ft across ${summary.roomCount} zoned spaces on a ${summary.plotW} × ${summary.plotL} ft plot, linking the Living Room and Central Dining hub cleanly to the Kitchen and ${summary.bedCount || 'private'} bedroom zone(s). ` +
+    `Pairing a ${palette.themeLabel} finish palette enhances daylight contrast along interior partitions while keeping exterior elevations weather-balanced.`;
+
+  return {
+    ext_wall_color: palette.ext_wall_color,
+    int_wall_color: palette.int_wall_color,
+    roof_color: palette.roof_color,
+    floor_texture: palette.floor_texture,
+    explanation,
+  };
+}
+
+function normalizeAiSuggestion(raw, fallback) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const ext = HEX_COLOR_RE.test(String(raw.ext_wall_color || ''))
+    ? String(raw.ext_wall_color).toUpperCase()
+    : fallback.ext_wall_color;
+  const intr = HEX_COLOR_RE.test(String(raw.int_wall_color || ''))
+    ? String(raw.int_wall_color).toUpperCase()
+    : fallback.int_wall_color;
+  const roof = HEX_COLOR_RE.test(String(raw.roof_color || ''))
+    ? String(raw.roof_color).toUpperCase()
+    : fallback.roof_color;
+  const texCandidate = String(raw.floor_texture || '').toLowerCase();
+  const floor_texture = STUDIO_FLOOR_TEXTURES.has(texCandidate)
+    ? texCandidate
+    : fallback.floor_texture;
+  const explanation = String(raw.explanation || '').trim();
+  if (!explanation) return null;
+
+  return {
+    ext_wall_color: ext,
+    int_wall_color: intr,
+    roof_color: roof,
+    floor_texture,
+    explanation,
+  };
+}
+
+export async function handleBlueprintAiSuggest(req, res) {
+  const blueprintId = Number(req.params.id);
+  if (!Number.isInteger(blueprintId) || blueprintId <= 0) {
+    return res.status(400).json({ error: 'Invalid blueprint ID.' });
+  }
+
+  const prompt = String(req.body?.prompt ?? '').trim();
+  if (!prompt) {
+    return res.status(400).json({ error: 'A prompt is required for AI design suggestions.' });
+  }
+
+  try {
+    const bpQuery = await pool.query(
+      `SELECT b.id, b.project_id, b.layout_json, p.user_id, p.facing, p.roof_style,
+              s.ext_wall_color, s.int_wall_color, s.roof_color, s.floor_texture
+       FROM blueprints b
+       JOIN house_projects p ON p.id = b.project_id
+       LEFT JOIN styling_configs s ON s.blueprint_id = b.id
+       WHERE b.id = $1
+       LIMIT 1`,
+      [blueprintId],
+    );
+
+    const row = bpQuery.rows[0];
+    if (!row) {
+      return res.status(404).json({ error: 'Blueprint not found.' });
+    }
+
+    const isOwner = row.user_id === req.user.userId;
+    const isReviewer = req.user.role === 'architect' || req.user.role === 'admin';
+    if (!isOwner && !isReviewer) {
+      return res.status(403).json({ error: 'You do not have permission to inspect this blueprint.' });
+    }
+
+    const layoutJson = req.body?.layout_json ?? row.layout_json ?? {};
+    const stylingConfigs = req.body?.styling_configs ?? {
+      ext_wall_color: row.ext_wall_color || '#E2E8F0',
+      int_wall_color: row.int_wall_color || '#F8FAFC',
+      roof_color: row.roof_color || '#1E293B',
+      floor_texture: row.floor_texture || 'wood',
+    };
+
+    const deterministic = buildDeterministicAiSuggestion(prompt, layoutJson, stylingConfigs);
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+
+    if (!apiKey) {
+      return res.status(200).json({
+        source: 'deterministic',
+        suggestion: deterministic,
+      });
+    }
+
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({
+        model: 'gemini-2.5-flash',
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: SchemaType.OBJECT,
+            properties: {
+              ext_wall_color: { type: SchemaType.STRING },
+              int_wall_color: { type: SchemaType.STRING },
+              roof_color: { type: SchemaType.STRING },
+              floor_texture: { type: SchemaType.STRING },
+              explanation: { type: SchemaType.STRING },
+            },
+            required: [
+              'ext_wall_color',
+              'int_wall_color',
+              'roof_color',
+              'floor_texture',
+              'explanation',
+            ],
+          },
+        },
+      });
+
+      // Only send non-personal spatial & preset metadata to Gemini
+      const nonPersonalContext = {
+        prompt,
+        plotWidth: layoutJson.plotWidth,
+        plotLength: layoutJson.plotLength,
+        floors: layoutJson.floors,
+        facing: layoutJson.facing || row.facing,
+        roofStyle: layoutJson.roofStyle || row.roof_style,
+        totalSqFt: layoutJson.totalSqFt,
+        rooms: (Array.isArray(layoutJson.rooms) ? layoutJson.rooms : []).map((r) => ({
+          name: r.name,
+          type: r.type,
+          floor: r.floor,
+          w: r.w,
+          d: r.d,
+          sqft: r.sqft,
+        })),
+        currentStyling: stylingConfigs,
+        availablePresets: {
+          ext_wall_color: STUDIO_EXTERIOR_COLORS,
+          int_wall_color: STUDIO_INTERIOR_COLORS,
+          roof_color: STUDIO_ROOF_COLORS,
+          floor_texture: ['wood', 'tile', 'granite'],
+        },
+      };
+
+      const systemInstruction =
+        'You are an architectural styling and layout assistant for ArchGen 3D. Pick ext_wall_color, int_wall_color, roof_color, and floor_texture from availablePresets matching the user prompt, and provide a concise 2-sentence architectural explanation of the layout and material pairing. Never invent structural changes.';
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Gemini timeout')), 7000),
+      );
+      const result = await Promise.race([
+        model.generateContent(`${systemInstruction}\n\n${JSON.stringify(nonPersonalContext)}`),
+        timeoutPromise,
+      ]);
+
+      const rawText = result?.response?.text?.();
+      const parsed = rawText ? JSON.parse(rawText) : null;
+      const normalized = normalizeAiSuggestion(parsed, deterministic);
+
+      if (normalized) {
+        return res.status(200).json({
+          source: 'gemini',
+          suggestion: normalized,
+        });
+      }
+    } catch (aiErr) {
+      console.warn('Gemini AI suggest fallback triggered:', aiErr?.message || aiErr);
+    }
+
+    return res.status(200).json({
+      source: 'deterministic',
+      suggestion: deterministic,
+    });
+  } catch (err) {
+    console.error('Blueprint AI suggest error:', err);
+    return res.status(500).json({ error: 'Unable to generate AI design suggestion.' });
+  }
+}
 
 export default router;

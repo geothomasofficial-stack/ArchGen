@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Compass,
   ExternalLink,
-  Plus,
   Search,
   Sliders,
   Star,
@@ -18,7 +17,14 @@ import { CadMassingViewport } from '../components/CadMassingViewport';
 import { CadNavbar } from '../components/CadNavbar';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { useAuth } from '../context/authUtils';
-import { INITIAL_DESIGN_PRESETS } from '../data/cadDefaults';
+import {
+  EXTERIOR_SWATCHES,
+  FLOOR_TEXTURES,
+  INTERIOR_SWATCHES,
+  ROOF_OPTIONS,
+  ROOF_SWATCHES,
+  SETBACK_CONSTANTS,
+} from '../data/cadDefaults';
 
 const VERDICT_OPTIONS = [
   { id: 'workable', label: 'Workable' },
@@ -44,15 +50,17 @@ function mapApiProjectToDashboard(p) {
   const rooms = Array.isArray(p.layout_json?.rooms)
     ? p.layout_json.rooms.map((r) => r.name)
     : [];
+  const plotWidth = Number(p.plot_width) || 0;
+  const plotDepth = Number(p.plot_length) || 0;
 
   return {
     id: p.id,
     name: p.title,
     homeowner: p.owner_name || p.owner_email || 'Homeowner',
     facing: `${p.facing || 'East'} Facing`,
-    plotWidth: Number(p.plot_width) || 40,
-    plotDepth: Number(p.plot_length) || 60,
-    plotSize: `${Number(p.plot_width) || 40} × ${Number(p.plot_length) || 60} ft`,
+    plotWidth,
+    plotDepth,
+    plotSize: plotWidth > 0 && plotDepth > 0 ? `${plotWidth} × ${plotDepth} ft` : '—',
     totalSqFt: Number(p.total_sqft) || Number(p.layout_json?.totalSqFt) || 0,
     floors: Number(p.floors) === 2 ? 'G+1' : 'Ground',
     roofStyle: p.roof_style || 'Flat Modern',
@@ -62,12 +70,13 @@ function mapApiProjectToDashboard(p) {
     feedback: parsed.feedback,
     reviewerName: p.reviewer_name || '',
     setbacks: {
-      front: margins?.front ?? 3,
-      rear: margins?.rear ?? 2,
-      left: margins?.sides ?? 2,
-      right: margins?.sides ?? 2,
+      front: margins?.front ?? SETBACK_CONSTANTS.front,
+      rear: margins?.rear ?? SETBACK_CONSTANTS.rear,
+      left: margins?.sides ?? SETBACK_CONSTANTS.sides,
+      right: margins?.sides ?? SETBACK_CONSTANTS.sides,
     },
     rooms,
+    layoutJson: p.layout_json ?? null,
   };
 }
 
@@ -92,7 +101,6 @@ export default function AdminDashboard() {
   const [section, setSection] = useState('projects');
   const [projects, setProjects] = useState([]);
   const [architects, setArchitects] = useState([]);
-  const [presets, setPresets] = useState(INITIAL_DESIGN_PRESETS);
   const [loadingData, setLoadingData] = useState(true);
   const [apiError, setApiError] = useState('');
 
@@ -111,11 +119,6 @@ export default function AdminDashboard() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSavedNotice, setReviewSavedNotice] = useState(false);
   const [verifyingId, setVerifyingId] = useState(null);
-
-  const [newPresetName, setNewPresetName] = useState('');
-  const [newPresetKind, setNewPresetKind] = useState('color');
-  const [newPresetValue, setNewPresetValue] = useState('#06B6D4');
-  const [presetSavedNotice, setPresetSavedNotice] = useState(false);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -196,19 +199,19 @@ export default function AdminDashboard() {
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      setProjects((prev) =>
-        prev.map((p) =>
-          p.id === activeProject.id
-            ? {
-                ...p,
-                rating: ratingDraft,
-                verdict: verdictDraft,
-                feedback: feedbackDraft.trim(),
-                status: 'Reviewed',
-              }
-            : p,
-        ),
-      );
+      const projRes = await apiClient.get('/projects', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (Array.isArray(projRes?.data?.projects)) {
+        const mapped = projRes.data.projects.map(mapApiProjectToDashboard);
+        setProjects(mapped);
+        const refreshed = mapped.find((p) => p.id === activeProject.id);
+        if (refreshed) {
+          setRatingDraft(refreshed.rating);
+          setVerdictDraft(refreshed.verdict || 'workable');
+          setFeedbackDraft(refreshed.feedback || '');
+        }
+      }
       setReviewSavedNotice(true);
       window.setTimeout(() => setReviewSavedNotice(false), 1800);
     } catch (err) {
@@ -223,66 +226,23 @@ export default function AdminDashboard() {
     setVerifyingId(archId);
     setApiError('');
     try {
-      const res = await apiClient.patch(
+      await apiClient.patch(
         `/admin/architects/${archId}/verify`,
         {},
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      const updated = res.data?.architect;
-      setArchitects((prev) =>
-        prev.map((a) =>
-          a.id === archId
-            ? {
-                ...a,
-                status: updated?.is_verified === false ? 'Pending' : 'Verified',
-                isVerified: true,
-              }
-            : a,
-        ),
-      );
+
+      const archRes = await apiClient.get('/admin/architects', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (Array.isArray(archRes?.data?.architects)) {
+        setArchitects(archRes.data.architects.map(mapApiArchitect));
+      }
     } catch (err) {
       setApiError(getApiErrorMessage(err, 'Unable to verify architect account.'));
     } finally {
       setVerifyingId(null);
     }
-  };
-
-  const handleTogglePreset = (presetId) => {
-    setPresets((prev) => ({
-      ...prev,
-      materialPresets: prev.materialPresets.map((item) =>
-        item.id === presetId ? { ...item, active: !item.active } : item,
-      ),
-    }));
-  };
-
-  const handleAddPreset = (e) => {
-    e.preventDefault();
-    if (!newPresetName.trim()) return;
-    const item = {
-      id: `preset-${Date.now()}`,
-      kind: newPresetKind,
-      name: newPresetName.trim(),
-      value: newPresetValue.trim() || '#06B6D4',
-      description: 'Custom admin-approved finish preset',
-      active: true,
-    };
-    setPresets((prev) => ({
-      ...prev,
-      materialPresets: [item, ...prev.materialPresets],
-    }));
-    setNewPresetName('');
-    setPresetSavedNotice(true);
-    window.setTimeout(() => setPresetSavedNotice(false), 1600);
-  };
-
-  const handleMarginChange = (ruleId, field, value) => {
-    setPresets((prev) => ({
-      ...prev,
-      marginRules: prev.marginRules.map((r) =>
-        r.id === ruleId ? { ...r, [field]: Math.max(0, Number(value) || 0) } : r,
-      ),
-    }));
   };
 
   const filteredProjects = projects.filter((p) => {
@@ -488,7 +448,9 @@ export default function AdminDashboard() {
                     {!loadingData && filteredProjects.length === 0 && (
                       <tr>
                         <td colSpan={6} className="py-6 px-4 text-center font-body text-[13px] text-dark-on-surface-variant">
-                          No submitted or reviewed projects match the current filter.
+                          {projects.length === 0
+                            ? 'No pending reviews'
+                            : 'No pending reviews match the current filter.'}
                         </td>
                       </tr>
                     )}
@@ -604,10 +566,17 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
-                    {filteredArchitects.length === 0 && (
+                    {loadingData && (
+                      <tr>
+                        <td colSpan={5} className="py-6 px-4 text-center font-mono text-[12px] text-dark-on-surface-variant">
+                          Loading architect requests from database...
+                        </td>
+                      </tr>
+                    )}
+                    {!loadingData && filteredArchitects.length === 0 && (
                       <tr>
                         <td colSpan={5} className="py-6 px-4 text-center font-body text-[13px] text-dark-on-surface-variant">
-                          No architect accounts found.
+                          No architect requests
                         </td>
                       </tr>
                     )}
@@ -669,129 +638,76 @@ export default function AdminDashboard() {
 
           {section === 'presets' && (
             <div className="flex flex-col gap-6">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
-                    Design &amp; Material Presets
-                  </h2>
-                  <p className="font-body text-[12px] text-dark-on-surface-variant">
-                    Manage approved colours, floor tiles, roof styles, and plot setback constants.
-                  </p>
-                </div>
-                {presetSavedNotice && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success text-on-success font-label text-[12px] font-medium">
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Preset Added
-                  </span>
-                )}
+              <div className="flex flex-col gap-1">
+                <h2 className="font-headline text-[24px] leading-7.5 font-semibold text-[#F1F5F9]">
+                  Design &amp; Engine Standards
+                </h2>
+                <p className="font-body text-[12px] text-dark-on-surface-variant">
+                  Active material swatches, roof profiles, and rule-based setback constants enforced across Studio &amp; Solver.
+                </p>
               </div>
 
-              {/* Add Preset Form */}
-              <form
-                onSubmit={handleAddPreset}
-                className="rounded-md bg-dark-surface-container-low border border-[#1E293B] p-4 grid grid-cols-1 sm:grid-cols-[140px_1fr_160px_auto] gap-3 items-end"
-              >
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-dark-on-surface-variant">Kind</span>
-                  <select
-                    value={newPresetKind}
-                    onChange={(e) => setNewPresetKind(e.target.value)}
-                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-2.5 py-2 font-body text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
-                  >
-                    <option value="color">Color</option>
-                    <option value="tile">Floor Tile</option>
-                    <option value="roof">Roof Style</option>
-                    <option value="template">Template</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-dark-on-surface-variant">Preset Name</span>
-                  <input
-                    type="text"
-                    value={newPresetName}
-                    onChange={(e) => setNewPresetName(e.target.value)}
-                    placeholder="e.g. Laterite Red Plaster"
-                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-3 py-2 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:outline-none"
-                  />
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11px] text-dark-on-surface-variant">Value / Hex</span>
-                  <input
-                    type="text"
-                    value={newPresetValue}
-                    onChange={(e) => setNewPresetValue(e.target.value)}
-                    className="rounded bg-dark-surface-container-lowest border border-[#1E293B] px-3 py-2 font-mono text-[13px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Add Preset</span>
-                </button>
-              </form>
-
-              {/* Material Presets Table */}
               <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#1E293B] bg-dark-surface-container">
                       <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Kind
+                        Category
                       </th>
                       <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Name
                       </th>
-                      <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
+                      <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Value
-                      </th>
-                      <th className="py-3 px-4 text-right font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Status
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B]">
-                    {presets.materialPresets.map((preset) => (
-                      <tr key={preset.id}>
-                        <td className="py-3 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">
-                          {preset.kind}
-                        </td>
-                        <td className="py-3 px-3 font-title text-[14px] font-semibold text-[#F1F5F9]">
-                          {preset.name}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-[12px] text-dark-on-surface-variant">
-                          {preset.value}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePreset(preset.id)}
-                            className={`px-2.5 py-1 rounded-full font-label text-[11px] font-medium cursor-pointer ${
-                              preset.active
-                                ? 'bg-success text-on-success'
-                                : 'bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant'
-                            }`}
-                          >
-                            {preset.active ? 'Active' : 'Disabled'}
-                          </button>
-                        </td>
+                    {EXTERIOR_SWATCHES.map((sw) => (
+                      <tr key={`ext-${sw.hex}`}>
+                        <td className="py-2.5 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">Exterior Color</td>
+                        <td className="py-2.5 px-3 font-title text-[13px] font-semibold text-[#F1F5F9]">{sw.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-[12px] text-dark-on-surface-variant">{sw.hex}</td>
+                      </tr>
+                    ))}
+                    {INTERIOR_SWATCHES.map((sw) => (
+                      <tr key={`int-${sw.hex}`}>
+                        <td className="py-2.5 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">Interior Color</td>
+                        <td className="py-2.5 px-3 font-title text-[13px] font-semibold text-[#F1F5F9]">{sw.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-[12px] text-dark-on-surface-variant">{sw.hex}</td>
+                      </tr>
+                    ))}
+                    {ROOF_SWATCHES.map((sw) => (
+                      <tr key={`roof-c-${sw.hex}`}>
+                        <td className="py-2.5 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">Roof Color</td>
+                        <td className="py-2.5 px-3 font-title text-[13px] font-semibold text-[#F1F5F9]">{sw.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-[12px] text-dark-on-surface-variant">{sw.hex}</td>
+                      </tr>
+                    ))}
+                    {FLOOR_TEXTURES.map((tex) => (
+                      <tr key={`tex-${tex.id}`}>
+                        <td className="py-2.5 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">Floor Tile</td>
+                        <td className="py-2.5 px-3 font-title text-[13px] font-semibold text-[#F1F5F9]">{tex.name}</td>
+                        <td className="py-2.5 px-4 font-mono text-[12px] text-dark-on-surface-variant">{tex.subtitle}</td>
+                      </tr>
+                    ))}
+                    {ROOF_OPTIONS.map((roof) => (
+                      <tr key={`roof-opt-${roof.id}`}>
+                        <td className="py-2.5 px-4 font-mono text-[12px] uppercase text-[#06B6D4]">Roof Profile</td>
+                        <td className="py-2.5 px-3 font-title text-[13px] font-semibold text-[#F1F5F9]">{roof.id}</td>
+                        <td className="py-2.5 px-4 font-mono text-[12px] text-dark-on-surface-variant">{roof.subtitle}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
-              {/* Configurable Setback Margin Constants */}
               <div className="rounded-md bg-dark-surface-container-low border border-[#1E293B] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#1E293B] bg-dark-surface-container">
                       <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Plot Category
+                        Layout Engine Setback Rule
                       </th>
                       <th className="py-3 px-3 font-label text-[12px] font-medium text-dark-on-surface-variant">
                         Front (ft)
@@ -800,30 +716,25 @@ export default function AdminDashboard() {
                         Rear (ft)
                       </th>
                       <th className="py-3 px-4 font-label text-[12px] font-medium text-dark-on-surface-variant">
-                        Side (ft)
+                        Sides (ft)
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B]">
-                    {presets.marginRules.map((rule) => (
-                      <tr key={rule.id}>
-                        <td className="py-3 px-4 font-title text-[13px] font-semibold text-[#F1F5F9]">
-                          {rule.plotCategory}
-                        </td>
-                        {['frontFt', 'rearFt', 'sideFt'].map((field) => (
-                          <td key={field} className="py-3 px-3">
-                            <input
-                              type="number"
-                              min={0}
-                              max={30}
-                              value={rule[field]}
-                              onChange={(e) => handleMarginChange(rule.id, field, e.target.value)}
-                              className="w-20 rounded bg-dark-surface-container-lowest border border-[#1E293B] px-2.5 py-1 font-mono text-[13px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
+                  <tbody>
+                    <tr>
+                      <td className="py-3 px-4 font-title text-[13px] font-semibold text-[#F1F5F9]">
+                        Standard Rectangular Plot Envelope
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[13px] text-[#F1F5F9] tabular-nums">
+                        {SETBACK_CONSTANTS.front} ft
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[13px] text-[#F1F5F9] tabular-nums">
+                        {SETBACK_CONSTANTS.rear} ft
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[13px] text-[#F1F5F9] tabular-nums">
+                        {SETBACK_CONSTANTS.sides} ft
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>

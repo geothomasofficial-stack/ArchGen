@@ -5,6 +5,12 @@ import apiClient from '../api/apiClient';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 import { generatePreviewLayout } from '../layout/previewSolver';
+import { buildResidenceModel } from '../three/buildResidenceModel';
+import {
+  clampWalkPosition,
+  computeWalkBounds,
+  getCameraPresetForState,
+} from '../three/walkthroughCamera';
 
 const DISCLAIMER = 'Visualisation only. Not for construction or approval.';
 
@@ -222,9 +228,15 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
     });
 
     expect(screen.getByText('House Requirement Wizard')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('No saved projects yet')).toBeInTheDocument();
+    });
     expect(screen.getByRole('img', { name: /Interactive 2D CAD architectural floorplan/i })).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
 
+    fireEvent.change(screen.getByPlaceholderText(/Enter residence name/i), {
+      target: { value: 'Cedar Ridge Residence' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /04\s*Review/i }));
     fireEvent.click(screen.getByRole('button', { name: /Generate 2D & 3D Plan/i }));
 
@@ -434,5 +446,178 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
         expect.any(Object),
       );
     });
+  });
+
+  it('calls POST /api/blueprints/:id/ai-suggest and applies suggested colors via PATCH', async () => {
+    const sampleLayout = generatePreviewLayout({
+      plotWidth: 40,
+      plotLength: 60,
+      floors: 1,
+      facing: 'East',
+      bedrooms: 2,
+      attachedBaths: 1,
+      commonBaths: 1,
+      kitchenType: 'open',
+      hasPorch: true,
+      roofStyle: 'Gabled',
+    }).layout;
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        project: {
+          id: 9,
+          title: 'Kerala Courtyard',
+          plot_width: 40,
+          plot_length: 60,
+          floors: 1,
+          facing: 'East',
+          roof_style: 'Gabled',
+          status: 'draft',
+        },
+        blueprint: {
+          id: 99,
+          project_id: 9,
+          version_num: 1,
+          layout_json: sampleLayout,
+          total_sqft: sampleLayout.totalSqFt,
+        },
+        styling: {
+          ext_wall_color: '#E2E8F0',
+          int_wall_color: '#F8FAFC',
+          roof_color: '#1E293B',
+          floor_texture: 'wood',
+        },
+        reviews: [],
+      },
+    });
+
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: {
+        source: 'deterministic',
+        suggestion: {
+          ext_wall_color: '#9A4A3A',
+          int_wall_color: '#EDE8DF',
+          roof_color: '#9A3412',
+          floor_texture: 'wood',
+          explanation:
+            'This single-floor East-facing layout pairs warm Kerala terracotta walls with linen interiors for monsoon contrast.',
+        },
+      },
+    });
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: {
+        styling: {
+          ext_wall_color: '#9A4A3A',
+          int_wall_color: '#EDE8DF',
+          roof_color: '#9A3412',
+          floor_texture: 'wood',
+        },
+      },
+    });
+
+    renderAt('/studio?projectId=9', {
+      token: 'jwt-user',
+      user: { id: 1, full_name: 'Ananya', email: 'ananya@example.com', role: 'user' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Kerala Courtyard' })).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Optional AI design assistant'), {
+      target: { value: 'Suggest a warm Kerala exterior color palette' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI assistant' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/warm Kerala terracotta walls/i)).toBeInTheDocument();
+    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/blueprints/99/ai-suggest',
+      expect.objectContaining({ prompt: 'Suggest a warm Kerala exterior color palette' }),
+      expect.any(Object),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Apply Suggested Colors/i }));
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledWith(
+        '/blueprints/99/style',
+        {
+          ext_wall_color: '#9A4A3A',
+          int_wall_color: '#EDE8DF',
+          roof_color: '#9A3412',
+          floor_texture: 'wood',
+        },
+        expect.any(Object),
+      );
+    });
+    expect(screen.getByText('Terracotta')).toBeInTheDocument();
+  });
+
+  it('starts Walk Inside camera at y=5.5ft in Living Room and clamps movement inside footprint', () => {
+    const rooms = [
+      { id: 'living', name: 'Living Room', floor: 'ground', widthFt: 18, lengthFt: 14, center3D: [-8, 4.5, 6] },
+      { id: 'kitchen', name: 'Kitchen', floor: 'ground', widthFt: 12, lengthFt: 10, center3D: [-10, 4.5, -8] },
+      { id: 'bed_f1_1', name: 'Master Bedroom', floor: 'ground', widthFt: 14, lengthFt: 12, center3D: [8, 4.5, -6] },
+    ];
+
+    const preset = getCameraPresetForState('walk', rooms[0], rooms);
+    expect(preset.pos[1]).toBe(5.5);
+    expect(preset.pos[0]).toBe(-8);
+    expect(preset.pos[2]).toBe(6);
+
+    const bounds = computeWalkBounds(rooms);
+    const outOfBounds = clampWalkPosition(100, -100, bounds);
+    expect(outOfBounds.x).toBeLessThanOrEqual(bounds.maxX);
+    expect(outOfBounds.z).toBeGreaterThanOrEqual(bounds.minZ);
+
+    const nextRoomPreset = getCameraPresetForState('walk', rooms[2], rooms);
+    expect(nextRoomPreset.pos[1]).toBe(5.5);
+    expect(nextRoomPreset.pos[0]).toBe(8);
+    expect(nextRoomPreset.pos[2]).toBe(-6);
+  });
+
+  it('shows empty states in AdminDashboard when database returns zero projects or architects', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url === '/projects') return { data: { projects: [] } };
+      if (url === '/admin/architects') return { data: { architects: [] } };
+      return { data: {} };
+    });
+
+    renderAt('/admin', {
+      token: 'jwt-admin',
+      user: { id: 9, full_name: 'System Admin', email: 'admin@archgen.com', role: 'admin' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('No pending reviews')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Verify Architects/i }));
+    await waitFor(() => {
+      expect(screen.getByText('No architect requests')).toBeInTheDocument();
+    });
+  });
+
+  it('procedurally extrudes 3D residence geometry directly from layout_json rooms', () => {
+    const customLayout = generatePreviewLayout({
+      plotWidth: 50,
+      plotLength: 70,
+      floors: 2,
+      facing: 'North',
+      bedrooms: 4,
+      attachedBaths: 2,
+      commonBaths: 1,
+      kitchenType: 'closed',
+      hasPorch: true,
+      roofStyle: 'Hip Roof',
+    }).layout;
+
+    const model = buildResidenceModel(true, 1, customLayout.rooms, customLayout);
+    expect(model.clickTargets).toHaveLength(customLayout.rooms.length);
+    expect(model.clickTargets.map((t) => t.userData.roomId)).toEqual(
+      customLayout.rooms.map((r) => r.id),
+    );
+    model.dispose();
   });
 });

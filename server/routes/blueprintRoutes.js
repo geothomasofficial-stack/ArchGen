@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../config/db.js';
 import { verifyToken } from '../middleware/authMiddleware.js';
+import { handleBlueprintAiSuggest } from './projectRoutes.js';
 
 const router = express.Router();
 
@@ -120,5 +121,7 @@ router.patch('/:id/style', async (req, res) => {
     return res.status(500).json({ error: 'Unable to update material styling.' });
   }
 });
+
+router.post('/:id/ai-suggest', handleBlueprintAiSuggest);
 
 export default router;

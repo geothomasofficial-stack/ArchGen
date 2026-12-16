@@ -129,7 +129,21 @@ const { store, mockPool } = vi.hoisted(() => {
       const bp = data.blueprints.find((b) => b.id === bpId);
       if (!bp) return { rows: [] };
       const proj = data.projects.find((p) => p.id === bp.project_id);
-      return { rows: [{ ...bp, user_id: proj?.user_id }] };
+      const st = data.stylings.find((s) => s.blueprint_id === bp.id);
+      return {
+        rows: [
+          {
+            ...bp,
+            user_id: proj?.user_id,
+            facing: proj?.facing,
+            roof_style: proj?.roof_style,
+            ext_wall_color: st?.ext_wall_color,
+            int_wall_color: st?.int_wall_color,
+            roof_color: st?.roof_color,
+            floor_texture: st?.floor_texture,
+          },
+        ],
+      };
     }
 
     if (q.startsWith('UPDATE blueprints SET layout_json = $1::jsonb')) {
@@ -547,5 +561,56 @@ describe('Projects API (/api/projects)', () => {
       .set('Authorization', `Bearer ${user1Token}`);
     expect(getWithReview.status).toBe(200);
     expect(getWithReview.body.reviews).toHaveLength(1);
+  });
+
+  it('returns deterministic AI styling & layout suggestions when GEMINI_API_KEY is absent and enforces auth', async () => {
+    delete process.env.GEMINI_API_KEY;
+
+    const createRes = await request(app)
+      .post('/api/projects')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({
+        title: 'Kerala Heritage Home',
+        plotWidth: 40,
+        plotLength: 60,
+        floors: 1,
+        facing: 'East',
+        bedrooms: 2,
+      });
+
+    const bpId = createRes.body.blueprint.id;
+
+    const unauth = await request(app)
+      .post(`/api/blueprints/${bpId}/ai-suggest`)
+      .send({ prompt: 'Suggest a warm Kerala exterior color palette' });
+    expect(unauth.status).toBe(401);
+
+    const forbidden = await request(app)
+      .post(`/api/blueprints/${bpId}/ai-suggest`)
+      .set('Authorization', `Bearer ${user2Token}`)
+      .send({ prompt: 'Suggest a warm Kerala exterior color palette' });
+    expect(forbidden.status).toBe(403);
+
+    const emptyPrompt = await request(app)
+      .post(`/api/blueprints/${bpId}/ai-suggest`)
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({ prompt: '   ' });
+    expect(emptyPrompt.status).toBe(400);
+
+    const keralaRes = await request(app)
+      .post(`/api/blueprints/${bpId}/ai-suggest`)
+      .set('Authorization', `Bearer ${user1Token}`)
+      .send({
+        prompt: 'Suggest a warm Kerala exterior color palette',
+        layout_json: createRes.body.blueprint.layout_json,
+        styling_configs: createRes.body.styling,
+      });
+
+    expect(keralaRes.status).toBe(200);
+    expect(keralaRes.body.source).toBe('deterministic');
+    expect(keralaRes.body.suggestion.ext_wall_color).toBe('#9A4A3A');
+    expect(keralaRes.body.suggestion.roof_color).toBe('#9A3412');
+    expect(keralaRes.body.suggestion.floor_texture).toBe('wood');
+    expect(keralaRes.body.suggestion.explanation).toMatch(/40 × 60 ft/i);
   });
 });

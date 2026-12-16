@@ -5,7 +5,95 @@ import {
   createFloorTextureSet,
 } from './proceduralTextures';
 
-export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
+const DOOR_HEIGHT = 7.2;
+const WIN_SILL = 2.6;
+const WIN_HEIGHT = 4.5;
+const GROUND_BASE_Y = 0.6;
+const GROUND_WALL_H = 9.0;
+const UPPER_BASE_Y = 10.2;
+const UPPER_WALL_H = 8.6;
+
+function roundHalf(val) {
+  return Math.round(val * 2) / 2;
+}
+
+function normalizeRoomsInput(rooms = [], layout = null) {
+  const source = Array.isArray(layout?.rooms) && layout.rooms.length > 0 ? layout.rooms : rooms;
+  return (source || []).map((r) => {
+    const x = Number(r.x ?? r.planRect?.x ?? 0);
+    const y = Number(r.y ?? r.planRect?.y ?? 0);
+    const w = Math.max(2, Number(r.w ?? r.planRect?.w ?? r.widthFt ?? 8));
+    const d = Math.max(2, Number(r.d ?? r.planRect?.h ?? r.lengthFt ?? 8));
+    const floorNum = r.floor === 2 || r.floor === 'upper' ? 2 : 1;
+    return {
+      id: r.id,
+      name: r.name || 'Room',
+      type: r.type || inferTypeFromName(r.name),
+      floor: floorNum,
+      x,
+      y,
+      w,
+      d,
+      doors: Array.isArray(r.doors) ? r.doors : [],
+      windows: Array.isArray(r.windows) ? r.windows : [],
+    };
+  });
+}
+
+function inferTypeFromName(name = '') {
+  const lower = String(name).toLowerCase();
+  if (lower.includes('bath') || lower.includes('toilet') || lower.includes('wc')) return 'bathroom';
+  if (lower.includes('kitchen')) return 'kitchen';
+  if (lower.includes('dining') || lower.includes('hall')) return 'dining';
+  if (lower.includes('stair')) return 'staircase';
+  if (lower.includes('porch') || lower.includes('sit-out') || lower.includes('terrace')) return 'porch';
+  if (lower.includes('bed')) return 'bedroom';
+  return 'living';
+}
+
+function pointCoveredByIntervals(mid, intervals) {
+  for (const [a, b] of intervals) {
+    if (mid > a + 0.01 && mid < b - 0.01) return true;
+  }
+  return false;
+}
+
+function createHipRoofGeometry(w, d, height) {
+  const hw = w / 2;
+  const hd = d / 2;
+  const ridgeAlongX = w >= d;
+  const ridgeHalf = ridgeAlongX ? Math.max(0.5, hw - hd * 0.65) : Math.max(0.5, hd - hw * 0.65);
+
+  const bl = [-hw, 0, hd];
+  const br = [hw, 0, hd];
+  const tr = [hw, 0, -hd];
+  const tl = [-hw, 0, -hd];
+  const r1 = ridgeAlongX ? [-ridgeHalf, height, 0] : [0, height, -ridgeHalf];
+  const r2 = ridgeAlongX ? [ridgeHalf, height, 0] : [0, height, ridgeHalf];
+
+  const verts = ridgeAlongX
+    ? [
+        ...bl, ...br, ...r2, ...bl, ...r2, ...r1, // South slope
+        ...br, ...tr, ...r2, // East hip
+        ...tr, ...tl, ...r1, ...tr, ...r1, ...r2, // North slope
+        ...tl, ...bl, ...r1, // West hip
+        ...bl, ...tl, ...tr, ...bl, ...tr, ...br, // Soffit bottom
+      ]
+    : [
+        ...bl, ...br, ...r2, // South hip
+        ...br, ...tr, ...r1, ...br, ...r1, ...r2, // East slope
+        ...tr, ...tl, ...r1, // North hip
+        ...tl, ...bl, ...r2, ...tl, ...r2, ...r1, // West slope
+        ...bl, ...tl, ...tr, ...bl, ...tr, ...br, // Soffit bottom
+      ];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms = [], layout = null) {
   const root = new THREE.Group();
   const geometries = [];
   const materials = [];
@@ -99,6 +187,14 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
     }),
   );
 
+  const fixtureSoftMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#CBD5E1'),
+      roughness: 0.8,
+      metalness: 0.04,
+    }),
+  );
+
   const stairMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color('#334155'),
@@ -116,6 +212,7 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
   );
 
   const addBox = (parent, w, h, d, x, y, z, mat, options = {}) => {
+    if (w <= 0.02 || h <= 0.02 || d <= 0.02) return null;
     const geo = trackGeo(new THREE.BoxGeometry(w, h, d));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
@@ -132,7 +229,18 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
     return mesh;
   };
 
-  // 1. Plot Pad & Contact Shadow
+  const roomsList = normalizeRoomsInput(initialRooms, layout);
+  const maxRoomX = roomsList.reduce((m, r) => Math.max(m, r.x + r.w), 0);
+  const maxRoomY = roomsList.reduce((m, r) => Math.max(m, r.y + r.d), 0);
+  const plotWidth = Number(layout?.plotWidth) || Math.max(24, maxRoomX + 4);
+  const plotLength = Number(layout?.plotLength) || Math.max(24, maxRoomY + 5);
+  const hasUpperFloor =
+    Number(layout?.floors) === 2 || roomsList.some((r) => r.floor === 2);
+  const roofStyle = layout?.roofStyle || 'Flat Modern';
+  const ox = -plotWidth / 2;
+  const oz = -plotLength / 2;
+
+  // 1. Dynamic Plot Pad, Contact Shadow & Dimension Callout
   const plotGroup = new THREE.Group();
   root.add(plotGroup);
 
@@ -145,7 +253,10 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
       opacity: 0.55,
     }),
   );
-  const shadowPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(58, 48)), contactShadowMat);
+  const shadowPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(plotWidth + 14, plotLength + 14)),
+    contactShadowMat,
+  );
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = -0.02;
   plotGroup.add(shadowPlane);
@@ -157,12 +268,12 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
       metalness: 0.04,
     }),
   );
-  addBox(plotGroup, 52, 0.2, 44, 0, -0.1, 0, plotPadMat, {
+  addBox(plotGroup, plotWidth, 0.2, plotLength, 0, -0.1, 0, plotPadMat, {
     castShadow: false,
     receiveShadow: true,
   });
 
-  const plotEdgesGeo = trackGeo(new THREE.BoxGeometry(52, 0.22, 44));
+  const plotEdgesGeo = trackGeo(new THREE.BoxGeometry(plotWidth, 0.22, plotLength));
   const plotWire = new THREE.LineSegments(
     trackGeo(new THREE.EdgesGeometry(plotEdgesGeo)),
     trackMat(
@@ -177,27 +288,30 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
   plotWire.position.y = -0.09;
   plotGroup.add(plotWire);
 
-  for (let i = 0; i < 3; i += 1) {
-    addBox(plotGroup, 6.2, 0.14, 1.5, 11, 0.08, 17.5 + i * 2.0, stairMat, {
-      castShadow: false,
-      receiveShadow: true,
-    });
-  }
-
   const dimGroup = new THREE.Group();
   plotGroup.add(dimGroup);
+  const dimZ = plotLength / 2 + 2.4;
   const dimPoints = [
-    new THREE.Vector3(-20, 0.06, 19.8),
-    new THREE.Vector3(-20, 0.06, 21.4),
-    new THREE.Vector3(-20, 0.06, 20.6),
-    new THREE.Vector3(20, 0.06, 20.6),
-    new THREE.Vector3(20, 0.06, 19.8),
-    new THREE.Vector3(20, 0.06, 21.4),
+    new THREE.Vector3(-plotWidth / 2, 0.06, dimZ - 0.8),
+    new THREE.Vector3(-plotWidth / 2, 0.06, dimZ + 0.8),
+    new THREE.Vector3(-plotWidth / 2, 0.06, dimZ),
+    new THREE.Vector3(plotWidth / 2, 0.06, dimZ),
+    new THREE.Vector3(plotWidth / 2, 0.06, dimZ - 0.8),
+    new THREE.Vector3(plotWidth / 2, 0.06, dimZ + 0.8),
   ];
-  const dimGeo = trackGeo(new THREE.BufferGeometry().setFromPoints(dimPoints));
-  dimGroup.add(new THREE.LineSegments(dimGeo, cyanLineMat));
+  dimGroup.add(
+    new THREE.LineSegments(
+      trackGeo(new THREE.BufferGeometry().setFromPoints(dimPoints)),
+      cyanLineMat,
+    ),
+  );
 
-  const calloutTex = trackTex(createCalloutLabelTexture('40.0 ft FRONTAGE', maxAnisotropy));
+  const calloutTex = trackTex(
+    createCalloutLabelTexture(
+      `${plotWidth.toFixed(1)} ft × ${plotLength.toFixed(1)} ft PLOT`,
+      maxAnisotropy,
+    ),
+  );
   const calloutMat = trackMat(
     new THREE.MeshBasicMaterial({
       map: calloutTex,
@@ -206,162 +320,414 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
       side: THREE.DoubleSide,
     }),
   );
-  const calloutPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(14, 2.6)), calloutMat);
+  const calloutPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(16, 2.8)), calloutMat);
   calloutPlane.rotation.x = -Math.PI / 2;
-  calloutPlane.position.set(0, 0.08, 22.8);
+  calloutPlane.position.set(0, 0.08, dimZ + 2.2);
   dimGroup.add(calloutPlane);
 
-  // 2. Ground Floor (40 x 32 ft architectural shell & partition walls)
-  const groundGroup = new THREE.Group();
-  root.add(groundGroup);
+  const buildWallsAlongAxis = (axis, floorRooms, baseY, wallH, extWallMat, targetGroup) => {
+    const enclosed = floorRooms.filter((r) => r.type !== 'porch');
+    if (enclosed.length === 0) return;
 
-  addBox(groundGroup, 40.4, 0.6, 32.4, 0, 0.3, 0, frameDarkMat, { edgeHighlight: true });
-  addBox(groundGroup, 39.2, 0.08, 31.2, 0, 0.64, 0, floorMat, {
-    castShadow: false,
-    receiveShadow: true,
-  });
-  addBox(groundGroup, 17.6, 0.12, 9.6, 11, 0.68, 11, woodAccentMat, {
-    castShadow: false,
-    receiveShadow: true,
-  });
+    const lineCoords = new Set();
+    enclosed.forEach((r) => {
+      if (axis === 'H') {
+        lineCoords.add(roundHalf(r.y));
+        lineCoords.add(roundHalf(r.y + r.d));
+      } else {
+        lineCoords.add(roundHalf(r.x));
+        lineCoords.add(roundHalf(r.x + r.w));
+      }
+    });
 
-  const gWallH = 9.4;
-  const gWallY = 0.6 + gWallH / 2;
-  const wallT = 0.7;
+    lineCoords.forEach((coord) => {
+      const sideAIntervals = [];
+      const sideBIntervals = [];
+      const doors = [];
+      const windows = [];
+      const breaks = new Set();
 
-  // Back North Wall with window
-  addBox(groundGroup, 14, gWallH, wallT, -13, gWallY, -15.65, exteriorMat, { edgeHighlight: true });
-  addBox(groundGroup, 6, 3.2, wallT, -3, 2.2, -15.65, exteriorMat);
-  addBox(groundGroup, 6, 2.0, wallT, -3, 9.0, -15.65, exteriorMat);
-  addBox(groundGroup, 6, 4.2, 0.2, -3, 5.9, -15.65, glassMat, { castShadow: false });
-  addBox(groundGroup, 20, gWallH, wallT, 10, gWallY, -15.65, exteriorMat, { edgeHighlight: true });
+      enclosed.forEach((r) => {
+        const start = axis === 'H' ? r.x : r.y;
+        const end = axis === 'H' ? r.x + r.w : r.y + r.d;
+        const edgeA = axis === 'H' ? roundHalf(r.y + r.d) : roundHalf(r.x + r.w);
+        const edgeB = axis === 'H' ? roundHalf(r.y) : roundHalf(r.x);
+        const wallTagA = axis === 'H' ? 'S' : 'E';
+        const wallTagB = axis === 'H' ? 'N' : 'W';
 
-  // Left West Wall with window
-  addBox(groundGroup, wallT, gWallH, 10, -19.65, gWallY, -11, exteriorMat, { edgeHighlight: true });
-  addBox(groundGroup, wallT, 2.0, 12, -19.65, 1.6, 0, exteriorMat);
-  addBox(groundGroup, wallT, 1.6, 12, -19.65, 9.2, 0, exteriorMat);
-  addBox(groundGroup, 0.2, 5.8, 12, -19.65, 5.5, 0, glassMat, { castShadow: false });
-  addBox(groundGroup, 0.4, 5.8, 0.25, -19.65, 5.5, -2, frameDarkMat);
-  addBox(groundGroup, 0.4, 5.8, 0.25, -19.65, 5.5, 2, frameDarkMat);
-  addBox(groundGroup, wallT, gWallH, 10, -19.65, gWallY, 11, exteriorMat, { edgeHighlight: true });
+        if (Math.abs(edgeA - coord) < 0.05) {
+          sideAIntervals.push([start, end]);
+          breaks.add(roundHalf(start));
+          breaks.add(roundHalf(end));
+          r.doors
+            .filter((d) => d.wall === wallTagA)
+            .forEach((d) => {
+              const ds = roundHalf(start + Number(d.offset || 0));
+              const de = roundHalf(ds + Number(d.width || 3));
+              doors.push([ds, de]);
+              breaks.add(ds);
+              breaks.add(de);
+            });
+          r.windows
+            .filter((w) => w.wall === wallTagA)
+            .forEach((w) => {
+              const ws = roundHalf(start + Number(w.offset || 0));
+              const we = roundHalf(ws + Number(w.width || 3));
+              windows.push([ws, we]);
+              breaks.add(ws);
+              breaks.add(we);
+            });
+        }
 
-  // Front South Wall + Porch Entry Door
-  addBox(groundGroup, 4, gWallH, wallT, -18, gWallY, 15.65, exteriorMat, { edgeHighlight: true });
-  addBox(groundGroup, 14, 1.8, wallT, -9, 1.5, 15.65, exteriorMat);
-  addBox(groundGroup, 14, 1.6, wallT, -9, 9.2, 15.65, exteriorMat);
-  addBox(groundGroup, 14, 6.0, 0.22, -9, 5.4, 15.65, glassMat, { castShadow: false });
-  addBox(groundGroup, 0.28, 6.0, 0.4, -12, 5.4, 15.65, frameDarkMat);
-  addBox(groundGroup, 0.28, 6.0, 0.4, -6, 5.4, 15.65, frameDarkMat);
-  addBox(groundGroup, 4, gWallH, wallT, 0, gWallY, 15.65, exteriorMat, { edgeHighlight: true });
+        if (Math.abs(edgeB - coord) < 0.05) {
+          sideBIntervals.push([start, end]);
+          breaks.add(roundHalf(start));
+          breaks.add(roundHalf(end));
+          r.doors
+            .filter((d) => d.wall === wallTagB)
+            .forEach((d) => {
+              const ds = roundHalf(start + Number(d.offset || 0));
+              const de = roundHalf(ds + Number(d.width || 3));
+              doors.push([ds, de]);
+              breaks.add(ds);
+              breaks.add(de);
+            });
+          r.windows
+            .filter((w) => w.wall === wallTagB)
+            .forEach((w) => {
+              const ws = roundHalf(start + Number(w.offset || 0));
+              const we = roundHalf(ws + Number(w.width || 3));
+              windows.push([ws, we]);
+              breaks.add(ws);
+              breaks.add(we);
+            });
+        }
+      });
 
-  addBox(groundGroup, 6, gWallH, wallT, 5, gWallY, 6.0, exteriorMat);
-  addBox(groundGroup, 3.6, 7.6, 0.25, 9.8, 4.4, 6.0, woodAccentMat);
-  addBox(groundGroup, 1.4, 7.6, 0.2, 12.3, 4.4, 6.0, glassMat, { castShadow: false });
-  addBox(groundGroup, 6, 1.8, wallT, 10.5, 9.1, 6.0, exteriorMat);
-  addBox(groundGroup, 7, gWallH, wallT, 16.5, gWallY, 6.0, exteriorMat);
+      const sortedBreaks = Array.from(breaks).sort((a, b) => a - b);
+      for (let i = 0; i < sortedBreaks.length - 1; i += 1) {
+        const s = sortedBreaks[i];
+        const e = sortedBreaks[i + 1];
+        const segLen = e - s;
+        if (segLen < 0.05) continue;
+        const mid = (s + e) / 2;
 
-  addBox(groundGroup, 18, 0.65, 10, 11, 9.7, 11, roofMat, { edgeHighlight: true });
-  addBox(groundGroup, 0.65, 9.0, 0.65, 3.0, 5.1, 15.2, frameDarkMat);
-  addBox(groundGroup, 0.65, 9.0, 0.65, 19.0, 5.1, 15.2, frameDarkMat);
+        const hasA = pointCoveredByIntervals(mid, sideAIntervals);
+        const hasB = pointCoveredByIntervals(mid, sideBIntervals);
+        if (!hasA && !hasB) continue;
 
-  // Right East Wall with window
-  addBox(groundGroup, wallT, gWallH, 8, 19.65, gWallY, -12, exteriorMat, { edgeHighlight: true });
-  addBox(groundGroup, wallT, 2.4, 6, 19.65, 1.8, -5, exteriorMat);
-  addBox(groundGroup, wallT, 1.8, 6, 19.65, 9.1, -5, exteriorMat);
-  addBox(groundGroup, 0.2, 5.2, 6, 19.65, 5.6, -5, glassMat, { castShadow: false });
-  addBox(groundGroup, wallT, gWallH, 8, 19.65, gWallY, 2, exteriorMat, { edgeHighlight: true });
+        const isExterior = !(hasA && hasB);
+        const wallT = isExterior ? 0.6 : 0.32;
+        const mat = isExterior ? extWallMat : interiorMat;
+        const cx = axis === 'H' ? ox + mid : ox + coord;
+        const cz = axis === 'H' ? oz + coord : oz + mid;
 
-  // Interior Partition Walls & Simple Staircase Block
-  const intWallH = 8.8;
-  const intWallY = 0.6 + intWallH / 2;
-  addBox(groundGroup, 14, intWallH, 0.45, -12.2, intWallY, -5.5, interiorMat);
-  addBox(groundGroup, 0.45, intWallH, 7.5, 2.0, intWallY, -11.5, interiorMat);
-  addBox(groundGroup, 0.45, intWallH, 6.5, 2.0, intWallY, 2.5, interiorMat);
-  addBox(groundGroup, 13, intWallH, 0.45, 12.7, intWallY, -2.0, interiorMat);
+        const placeSegment = (h, yCenter, segMat = mat, opts = {}) => {
+          const bw = axis === 'H' ? segLen : opts.thickness ?? wallT;
+          const bd = axis === 'H' ? opts.thickness ?? wallT : segLen;
+          addBox(targetGroup, bw, h, bd, cx, yCenter, cz, segMat, opts);
+        };
 
-  // Simple Staircase Block connecting Ground and G+1
-  for (let s = 0; s < 8; s += 1) {
-    addBox(groundGroup, 3.6, 1.15, 1.1, -1.5, 1.1 + s * 1.15, -4.5 + s * 0.95, stairMat, {
+        const isDoor = pointCoveredByIntervals(mid, doors);
+        const isWindow = !isDoor && pointCoveredByIntervals(mid, windows);
+
+        if (isDoor) {
+          const headerH = Math.max(0.4, wallH - DOOR_HEIGHT);
+          placeSegment(headerH, baseY + DOOR_HEIGHT + headerH / 2, mat, { edgeHighlight: false });
+          // Door leaf + trim
+          placeSegment(DOOR_HEIGHT - 0.1, baseY + (DOOR_HEIGHT - 0.1) / 2, woodAccentMat, {
+            thickness: 0.16,
+            castShadow: true,
+          });
+          // Jamb posts
+          const jPos1 = axis === 'H' ? [ox + s + 0.08, baseY + DOOR_HEIGHT / 2, cz] : [cx, baseY + DOOR_HEIGHT / 2, oz + s + 0.08];
+          const jPos2 = axis === 'H' ? [ox + e - 0.08, baseY + DOOR_HEIGHT / 2, cz] : [cx, baseY + DOOR_HEIGHT / 2, oz + e - 0.08];
+          addBox(targetGroup, 0.16, DOOR_HEIGHT, 0.42, jPos1[0], jPos1[1], jPos1[2], frameDarkMat);
+          addBox(targetGroup, 0.16, DOOR_HEIGHT, 0.42, jPos2[0], jPos2[1], jPos2[2], frameDarkMat);
+        } else if (isWindow) {
+          const headerH = Math.max(0.4, wallH - (WIN_SILL + WIN_HEIGHT));
+          placeSegment(WIN_SILL, baseY + WIN_SILL / 2, mat);
+          placeSegment(headerH, baseY + WIN_SILL + WIN_HEIGHT + headerH / 2, mat);
+          placeSegment(WIN_HEIGHT, baseY + WIN_SILL + WIN_HEIGHT / 2, glassMat, {
+            thickness: 0.16,
+            castShadow: false,
+          });
+          placeSegment(0.18, baseY + WIN_SILL + 0.09, frameDarkMat, { thickness: wallT + 0.12 });
+          placeSegment(0.18, baseY + WIN_SILL + WIN_HEIGHT - 0.09, frameDarkMat, {
+            thickness: wallT + 0.12,
+          });
+        } else {
+          placeSegment(wallH, baseY + wallH / 2, mat, { edgeHighlight: isExterior });
+        }
+      }
+    });
+  };
+
+  const buildRoomFixtures = (room, baseY, wallH, targetGroup) => {
+    const cx = ox + room.x + room.w / 2;
+    const cz = oz + room.y + room.d / 2;
+
+    if (room.type === 'porch') {
+      addBox(targetGroup, room.w, 0.12, room.d, cx, baseY + 0.06, cz, woodAccentMat, {
+        castShadow: false,
+        receiveShadow: true,
+      });
+      const colH = wallH - 0.4;
+      const corners = [
+        [ox + room.x + 0.4, oz + room.y + 0.4],
+        [ox + room.x + room.w - 0.4, oz + room.y + 0.4],
+        [ox + room.x + 0.4, oz + room.y + room.d - 0.4],
+        [ox + room.x + room.w - 0.4, oz + room.y + room.d - 0.4],
+      ];
+      corners.forEach(([px, pz]) => {
+        addBox(targetGroup, 0.45, colH, 0.45, px, baseY + colH / 2, pz, frameDarkMat);
+      });
+      if (room.floor === 1) {
+        addBox(targetGroup, room.w + 0.4, 0.45, room.d + 0.4, cx, baseY + wallH - 0.2, cz, roofMat, {
+          edgeHighlight: true,
+        });
+      } else {
+        // Glass balcony balustrade for Upper Terrace
+        addBox(targetGroup, room.w, 3.0, 0.14, cx, baseY + 1.5, oz + room.y + room.d - 0.1, glassMat, {
+          castShadow: false,
+        });
+        addBox(targetGroup, 0.14, 3.0, room.d, ox + room.x + 0.1, baseY + 1.5, cz, glassMat, {
+          castShadow: false,
+        });
+        addBox(targetGroup, 0.14, 3.0, room.d, ox + room.x + room.w - 0.1, baseY + 1.5, cz, glassMat, {
+          castShadow: false,
+        });
+      }
+      return;
+    }
+
+    if (room.type === 'staircase' && room.floor === 1 && hasUpperFloor) {
+      const steps = 8;
+      const stairW = Math.min(room.w - 0.8, Math.max(2.5, room.w * 0.72));
+      const stepD = Math.max(0.6, (room.d - 0.8) / steps);
+      const stepH = (UPPER_BASE_Y - baseY) / steps;
+      for (let s = 0; s < steps; s += 1) {
+        addBox(
+          targetGroup,
+          stairW,
+          stepH * (s + 1),
+          stepD * 0.92,
+          cx,
+          baseY + (stepH * (s + 1)) / 2,
+          oz + room.y + 0.5 + s * stepD + stepD / 2,
+          stairMat,
+          { edgeHighlight: true },
+        );
+      }
+      return;
+    }
+
+    // Minimal procedural fixtures scaled inside room bounds
+    if (room.type === 'bedroom' && room.w >= 7 && room.d >= 7) {
+      const bedW = Math.min(5.2, room.w * 0.48);
+      const bedD = Math.min(6.2, room.d * 0.52);
+      addBox(targetGroup, bedW, 1.4, bedD, cx, baseY + 0.7, cz, woodAccentMat);
+      addBox(targetGroup, bedW * 0.92, 0.5, bedD * 0.88, cx, baseY + 1.65, cz + 0.2, fixtureSoftMat);
+    } else if (room.type === 'living' && room.w >= 8 && room.d >= 8) {
+      const sofaW = Math.min(6.4, room.w * 0.52);
+      addBox(targetGroup, sofaW, 1.8, 2.4, cx, baseY + 0.9, cz - 1.2, fixtureSoftMat);
+      addBox(targetGroup, Math.min(3.4, sofaW * 0.58), 1.1, 1.8, cx, baseY + 0.55, cz + 1.6, woodAccentMat);
+    } else if (room.type === 'dining' && room.w >= 6 && room.d >= 6) {
+      addBox(targetGroup, Math.min(4.6, room.w * 0.48), 2.3, Math.min(3.0, room.d * 0.42), cx, baseY + 1.15, cz, woodAccentMat);
+    } else if (room.type === 'kitchen' && room.w >= 5 && room.d >= 5) {
+      addBox(
+        targetGroup,
+        room.w - 1.4,
+        2.8,
+        Math.min(2.0, room.d * 0.24),
+        cx,
+        baseY + 1.4,
+        oz + room.y + 1.2,
+        fixtureSoftMat,
+      );
+    } else if (room.type === 'bathroom' && room.w >= 4 && room.d >= 4) {
+      addBox(
+        targetGroup,
+        Math.min(2.2, room.w * 0.45),
+        2.4,
+        Math.min(1.6, room.d * 0.35),
+        cx,
+        baseY + 1.2,
+        oz + room.y + 1.0,
+        fixtureSoftMat,
+      );
+    }
+  };
+
+  const buildFloorAssembly = (floorNum, baseY, wallH, extWallMat, targetGroup) => {
+    const floorRooms = roomsList.filter((r) => r.floor === floorNum);
+    if (floorRooms.length === 0) return null;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    floorRooms.forEach((r) => {
+      minX = Math.min(minX, r.x);
+      maxX = Math.max(maxX, r.x + r.w);
+      minY = Math.min(minY, r.y);
+      maxY = Math.max(maxY, r.y + r.d);
+    });
+
+    const spanW = maxX - minX;
+    const spanD = maxY - minY;
+    const slabCx = ox + minX + spanW / 2;
+    const slabCz = oz + minY + spanD / 2;
+
+    addBox(targetGroup, spanW + 0.6, 0.6, spanD + 0.6, slabCx, baseY - 0.3, slabCz, frameDarkMat, {
       edgeHighlight: true,
     });
-  }
 
-  // 3. Upper Story (G+1)
+    floorRooms.forEach((room) => {
+      if (room.type !== 'porch') {
+        addBox(
+          targetGroup,
+          Math.max(0.5, room.w - 0.2),
+          0.08,
+          Math.max(0.5, room.d - 0.2),
+          ox + room.x + room.w / 2,
+          baseY + 0.04,
+          oz + room.y + room.d / 2,
+          floorMat,
+          { castShadow: false, receiveShadow: true },
+        );
+      }
+      buildRoomFixtures(room, baseY, wallH, targetGroup);
+    });
+
+    buildWallsAlongAxis('H', floorRooms, baseY, wallH, extWallMat, targetGroup);
+    buildWallsAlongAxis('V', floorRooms, baseY, wallH, extWallMat, targetGroup);
+
+    const enclosed = floorRooms.filter((r) => r.type !== 'porch');
+    const roofTarget = enclosed.length > 0 ? enclosed : floorRooms;
+    let rMinX = Infinity;
+    let rMaxX = -Infinity;
+    let rMinY = Infinity;
+    let rMaxY = -Infinity;
+    roofTarget.forEach((r) => {
+      rMinX = Math.min(rMinX, r.x);
+      rMaxX = Math.max(rMaxX, r.x + r.w);
+      rMinY = Math.min(rMinY, r.y);
+      rMaxY = Math.max(rMaxY, r.y + r.d);
+    });
+
+    return {
+      minX: rMinX,
+      maxX: rMaxX,
+      minY: rMinY,
+      maxY: rMaxY,
+      topY: baseY + wallH,
+    };
+  };
+
+  // 2. Ground Floor (Floor 1)
+  const groundGroup = new THREE.Group();
+  root.add(groundGroup);
+  const floor1Bounds = buildFloorAssembly(1, GROUND_BASE_Y, GROUND_WALL_H, exteriorMat, groundGroup);
+
+  // 3. Upper Story (Floor 2, only if present)
   const upperGroup = new THREE.Group();
   root.add(upperGroup);
-
   const upperWallsGroup = new THREE.Group();
   upperGroup.add(upperWallsGroup);
+  const floor2Bounds = hasUpperFloor
+    ? buildFloorAssembly(2, UPPER_BASE_Y, UPPER_WALL_H, upperExteriorMat, upperWallsGroup)
+    : null;
 
-  addBox(upperGroup, 36.4, 0.6, 24.4, 0, 10.3, -2, frameDarkMat, { edgeHighlight: true });
-  addBox(upperGroup, 35.4, 0.08, 23.4, 0, 10.64, -2, floorMat, {
-    castShadow: false,
-    receiveShadow: true,
-  });
-
-  // Balcony Terrace
-  addBox(upperGroup, 20.0, 0.5, 5.2, -8, 10.3, 12.6, frameDarkMat, { edgeHighlight: true });
-  addBox(upperGroup, 19.4, 0.06, 4.6, -8, 10.58, 12.6, woodAccentMat, { castShadow: false });
-  addBox(upperGroup, 19.6, 3.2, 0.16, -8, 12.2, 15.0, glassMat, { castShadow: false });
-  addBox(upperGroup, 0.16, 3.2, 4.8, -17.8, 12.2, 12.6, glassMat, { castShadow: false });
-  addBox(upperGroup, 0.16, 3.2, 4.8, 1.8, 12.2, 12.6, glassMat, { castShadow: false });
-
-  const uWallH = 8.6;
-  const uWallY = 10.6 + uWallH / 2;
-
-  addBox(upperWallsGroup, 36, uWallH, wallT, 0, uWallY, -13.65, upperExteriorMat, { edgeHighlight: true });
-  addBox(upperWallsGroup, wallT, uWallH, 24, -17.65, uWallY, -2, upperExteriorMat, { edgeHighlight: true });
-  addBox(upperWallsGroup, wallT, uWallH, 8, 17.65, uWallY, -10, upperExteriorMat, { edgeHighlight: true });
-  addBox(upperWallsGroup, wallT, 2.2, 8, 17.65, 11.7, -2, upperExteriorMat);
-  addBox(upperWallsGroup, wallT, 1.6, 8, 17.65, 18.4, -2, upperExteriorMat);
-  addBox(upperWallsGroup, 0.2, 4.8, 8, 17.65, 15.2, -2, glassMat, { castShadow: false });
-  addBox(upperWallsGroup, wallT, uWallH, 8, 17.65, uWallY, 6, upperExteriorMat, { edgeHighlight: true });
-
-  addBox(upperWallsGroup, 4, uWallH, wallT, -16, uWallY, 9.65, upperExteriorMat, { edgeHighlight: true });
-  addBox(upperWallsGroup, 13, 1.4, wallT, -7.5, 11.3, 9.65, upperExteriorMat);
-  addBox(upperWallsGroup, 13, 1.4, wallT, -7.5, 18.5, 9.65, upperExteriorMat);
-  addBox(upperWallsGroup, 13, 5.8, 0.2, -7.5, 14.9, 9.65, glassMat, { castShadow: false });
-  addBox(upperWallsGroup, 19, uWallH, wallT, 8.5, uWallY, 9.65, upperExteriorMat, { edgeHighlight: true });
-
-  // Upper Interior Partition Walls
-  addBox(upperGroup, 0.45, 8.2, 23, 2.0, 14.7, -2.0, interiorMat);
-  addBox(upperGroup, 15.0, 8.2, 0.45, 9.5, 14.7, 1.5, interiorMat);
-  addBox(upperGroup, 18.8, 8.2, 0.45, -8.0, 14.7, -5.0, interiorMat);
-
-  // 4. Roof Assembly
+  // 4. Procedural Roof Assembly Matching roofStyle & Top Floor Footprint
   const roofGroup = new THREE.Group();
   root.add(roofGroup);
+  const topBounds = floor2Bounds || floor1Bounds;
 
-  addBox(roofGroup, 38.6, 0.7, 26.6, 0, 19.55, -2, frameDarkMat, { edgeHighlight: true });
+  if (topBounds) {
+    const rw = topBounds.maxX - topBounds.minX + 1.6;
+    const rd = topBounds.maxY - topBounds.minY + 1.6;
+    const rCx = ox + topBounds.minX + (topBounds.maxX - topBounds.minX) / 2;
+    const rCz = oz + topBounds.minY + (topBounds.maxY - topBounds.minY) / 2;
+    const roofY = topBounds.topY;
 
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-19.8, 0);
-  roofShape.lineTo(0, 4.4);
-  roofShape.lineTo(19.8, 0);
-  roofShape.lineTo(19.8, -0.45);
-  roofShape.lineTo(0, 3.9);
-  roofShape.lineTo(-19.8, -0.45);
-  roofShape.closePath();
+    // Eave slab
+    addBox(roofGroup, rw, 0.55, rd, rCx, roofY + 0.28, rCz, frameDarkMat, { edgeHighlight: true });
 
-  const roofGeo = trackGeo(
-    new THREE.ExtrudeGeometry(roofShape, {
-      depth: 27.6,
-      bevelEnabled: true,
-      bevelThickness: 0.15,
-      bevelSize: 0.15,
-      bevelSegments: 2,
-    }),
-  );
-  roofGeo.computeVertexNormals();
-  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
-  roofMesh.position.set(0, 19.9, -15.8);
-  roofMesh.castShadow = true;
-  roofMesh.receiveShadow = true;
-  roofGroup.add(roofMesh);
+    if (roofStyle === 'Flat Modern') {
+      addBox(roofGroup, rw - 0.8, 0.18, rd - 0.8, rCx, roofY + 0.62, rCz, roofMat);
+      addBox(roofGroup, rw, 0.85, 0.45, rCx, roofY + 0.95, rCz - rd / 2 + 0.22, roofMat, { edgeHighlight: true });
+      addBox(roofGroup, rw, 0.85, 0.45, rCx, roofY + 0.95, rCz + rd / 2 - 0.22, roofMat, { edgeHighlight: true });
+      addBox(roofGroup, 0.45, 0.85, rd, rCx - rw / 2 + 0.22, roofY + 0.95, rCz, roofMat, { edgeHighlight: true });
+      addBox(roofGroup, 0.45, 0.85, rd, rCx + rw / 2 - 0.22, roofY + 0.95, rCz, roofMat, { edgeHighlight: true });
+    } else if (roofStyle === 'Hip Roof') {
+      const pitchH = Math.min(4.8, Math.min(rw, rd) * 0.24);
+      const hipGeo = trackGeo(createHipRoofGeometry(rw + 0.6, rd + 0.6, pitchH));
+      const hipMesh = new THREE.Mesh(hipGeo, roofMat);
+      hipMesh.position.set(rCx, roofY + 0.55, rCz);
+      hipMesh.castShadow = true;
+      hipMesh.receiveShadow = true;
+      roofGroup.add(hipMesh);
+      const hipEdges = new THREE.LineSegments(trackGeo(new THREE.EdgesGeometry(hipGeo)), cyanLineMat);
+      hipEdges.position.copy(hipMesh.position);
+      roofGroup.add(hipEdges);
+    } else if (roofStyle === 'Butterfly') {
+      const hw = (rw + 0.6) / 2;
+      const peakH = Math.min(4.2, rw * 0.16);
+      const bShape = new THREE.Shape();
+      bShape.moveTo(-hw, peakH);
+      bShape.lineTo(0, 0.25);
+      bShape.lineTo(hw, peakH);
+      bShape.lineTo(hw, peakH - 0.45);
+      bShape.lineTo(0, -0.15);
+      bShape.lineTo(-hw, peakH - 0.45);
+      bShape.closePath();
 
-  const roofEdges = new THREE.LineSegments(trackGeo(new THREE.EdgesGeometry(roofGeo)), cyanLineMat);
-  roofEdges.position.copy(roofMesh.position);
-  roofGroup.add(roofEdges);
+      const bGeo = trackGeo(
+        new THREE.ExtrudeGeometry(bShape, { depth: rd + 0.6, bevelEnabled: false }),
+      );
+      bGeo.computeVertexNormals();
+      const bMesh = new THREE.Mesh(bGeo, roofMat);
+      bMesh.position.set(rCx, roofY + 0.6, rCz - (rd + 0.6) / 2);
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      roofGroup.add(bMesh);
+      const bEdges = new THREE.LineSegments(trackGeo(new THREE.EdgesGeometry(bGeo)), cyanLineMat);
+      bEdges.position.copy(bMesh.position);
+      roofGroup.add(bEdges);
+    } else {
+      // Gabled pitched roof
+      const hw = (rw + 0.8) / 2;
+      const ridgeH = Math.min(4.6, rw * 0.22);
+      const gShape = new THREE.Shape();
+      gShape.moveTo(-hw, 0);
+      gShape.lineTo(0, ridgeH);
+      gShape.lineTo(hw, 0);
+      gShape.lineTo(hw, -0.45);
+      gShape.lineTo(0, ridgeH - 0.5);
+      gShape.lineTo(-hw, -0.45);
+      gShape.closePath();
+
+      const gGeo = trackGeo(
+        new THREE.ExtrudeGeometry(gShape, {
+          depth: rd + 0.8,
+          bevelEnabled: true,
+          bevelThickness: 0.12,
+          bevelSize: 0.12,
+          bevelSegments: 2,
+        }),
+      );
+      gGeo.computeVertexNormals();
+      const gMesh = new THREE.Mesh(gGeo, roofMat);
+      gMesh.position.set(rCx, roofY + 0.55, rCz - (rd + 0.8) / 2);
+      gMesh.castShadow = true;
+      gMesh.receiveShadow = true;
+      roofGroup.add(gMesh);
+      const gEdges = new THREE.LineSegments(trackGeo(new THREE.EdgesGeometry(gGeo)), cyanLineMat);
+      gEdges.position.copy(gMesh.position);
+      roofGroup.add(gEdges);
+    }
+  }
 
   // 5. Room Selection Highlighter & Click Proxies
   const highlightGroup = new THREE.Group();
@@ -395,14 +761,14 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
   const clickTargets = [];
   const proxyMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
-  initialRooms.forEach((room) => {
-    const cx = room.planRect.x + room.planRect.w / 2 - 20;
-    const cz = room.planRect.y + room.planRect.h / 2 - 16;
-    const cy = room.floor === 'upper' ? 14.5 : 5.0;
-    const h = room.floor === 'both' ? 16.0 : 8.2;
+  roomsList.forEach((room) => {
+    const cx = ox + room.x + room.w / 2;
+    const cz = oz + room.y + room.d / 2;
+    const cy = room.floor === 2 ? UPPER_BASE_Y + UPPER_WALL_H / 2 : GROUND_BASE_Y + GROUND_WALL_H / 2;
+    const h = room.floor === 2 ? UPPER_WALL_H - 0.6 : GROUND_WALL_H - 0.6;
 
     const proxy = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(room.planRect.w * 0.92, h, room.planRect.h * 0.92)),
+      trackGeo(new THREE.BoxGeometry(room.w * 0.92, h, room.d * 0.92)),
       proxyMat,
     );
     proxy.position.set(cx, cy, cz);
@@ -412,16 +778,20 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
     clickTargets.push(proxy);
   });
 
-  const updateRoomHighlight = (roomId, rooms) => {
-    const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
-    if (!room) return;
-    const cx = room.planRect.x + room.planRect.w / 2 - 20;
-    const cz = room.planRect.y + room.planRect.h / 2 - 16;
-    const cy = room.floor === 'upper' ? 14.2 : room.floor === 'both' ? 9.5 : 4.6;
-    const h = room.floor === 'both' ? 16.4 : 7.6;
+  const updateRoomHighlight = (roomId, candidateRooms) => {
+    const normalized = candidateRooms?.length ? normalizeRoomsInput(candidateRooms, layout) : roomsList;
+    const room = normalized.find((r) => r.id === roomId) ?? normalized[0];
+    if (!room) {
+      highlightGroup.visible = false;
+      return;
+    }
 
-    const w = Math.max(4, room.planRect.w - 0.6);
-    const d = Math.max(4, room.planRect.h - 0.6);
+    const cx = ox + room.x + room.w / 2;
+    const cz = oz + room.y + room.d / 2;
+    const cy = room.floor === 2 ? UPPER_BASE_Y + 4.0 : GROUND_BASE_Y + 4.2;
+    const h = room.floor === 2 ? 7.6 : 8.0;
+    const w = Math.max(2.5, room.w - 0.5);
+    const d = Math.max(2.5, room.d - 0.5);
 
     highlightMesh.scale.set(w, h, d);
     highlightMesh.position.set(cx, cy, cz);
@@ -429,7 +799,11 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
     highlightEdges.position.set(cx, cy, cz);
   };
 
-  updateRoomHighlight(initialRooms[0]?.id ?? 'living', initialRooms);
+  if (roomsList.length > 0) {
+    updateRoomHighlight(roomsList[0].id, roomsList);
+  } else {
+    highlightGroup.visible = false;
+  }
 
   return {
     root,
@@ -452,8 +826,8 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
       floorMat.metalness = next.metalness;
       floorMat.needsUpdate = true;
     },
-    setSelectedRoom: (roomId, rooms) => {
-      updateRoomHighlight(roomId, rooms);
+    setSelectedRoom: (roomId, candidateRooms) => {
+      updateRoomHighlight(roomId, candidateRooms);
     },
     setModeAppearance: (mode) => {
       const isDollhouse = mode === 'dollhouse';
@@ -461,7 +835,7 @@ export function buildResidenceModel(isSoftwareGl, maxAnisotropy, initialRooms) {
 
       roofGroup.visible = !isDollhouse;
       dimGroup.visible = mode === 'orbit';
-      highlightGroup.visible = !isWalk;
+      highlightGroup.visible = !isWalk && roomsList.length > 0;
 
       if (isDollhouse) {
         upperExteriorMat.transparent = true;

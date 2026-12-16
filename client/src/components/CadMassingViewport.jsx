@@ -51,9 +51,12 @@ function createBoxFaces(cx, yBottom, cz, w, h, d, colors, stroke = '#06B6D4', st
 
 function buildMassingFaces(project, showSetbacks) {
   const faces = [];
-  const maxDim = Math.max(project.plotWidth, project.plotDepth);
-  const pw = (project.plotWidth / maxDim) * 4.2;
-  const pd = (project.plotDepth / maxDim) * 4.2;
+  const plotW = Math.max(1, Number(project.plotWidth) || Number(project.layoutJson?.plotWidth) || 40);
+  const plotD = Math.max(1, Number(project.plotDepth) || Number(project.layoutJson?.plotLength) || 60);
+  const maxDim = Math.max(plotW, plotD);
+  const scaleFactor = 4.2 / maxDim;
+  const pw = plotW * scaleFactor;
+  const pd = plotD * scaleFactor;
 
   faces.push({
     points: [
@@ -68,14 +71,19 @@ function buildMassingFaces(project, showSetbacks) {
     dashed: true,
   });
 
-  const scaleFactor = 4.2 / maxDim;
-  const sbFront = project.setbacks.front * scaleFactor;
-  const sbRear = project.setbacks.rear * scaleFactor;
-  const sbLeft = project.setbacks.left * scaleFactor;
-  const sbRight = project.setbacks.right * scaleFactor;
+  const setbacks = project.setbacks ?? project.layoutJson?.buildable?.margins ?? {
+    front: 3,
+    rear: 2,
+    left: 2,
+    right: 2,
+  };
+  const sbFront = (setbacks.front ?? 3) * scaleFactor;
+  const sbRear = (setbacks.rear ?? 2) * scaleFactor;
+  const sbLeft = (setbacks.left ?? setbacks.sides ?? 2) * scaleFactor;
+  const sbRight = (setbacks.right ?? setbacks.sides ?? 2) * scaleFactor;
 
-  const bw = Math.max(1.4, pw - sbLeft - sbRight);
-  const bd = Math.max(1.4, pd - sbFront - sbRear);
+  const bw = Math.max(1.2, pw - sbLeft - sbRight);
+  const bd = Math.max(1.2, pd - sbFront - sbRear);
   const bCx = (sbLeft - sbRight) / 2;
   const bCz = (sbRear - sbFront) / 2;
 
@@ -110,16 +118,72 @@ function buildMassingFaces(project, showSetbacks) {
     back: '#94A3B8',
   };
 
+  const rooms = project.layoutJson?.rooms;
+  const hasSecondFloor =
+    project.floors === 'G+1' ||
+    project.floors === 2 ||
+    (Array.isArray(rooms) && rooms.some((r) => r.floor === 2));
+
+  let roofCx = bCx;
+  let roofCz = bCz;
+  let roofW = bw;
+  let roofD = bd;
+  let roofBaseY = hasSecondFloor ? 1.4 : 0.72;
+
+  if (Array.isArray(rooms) && rooms.length > 0) {
+    const topFloorNum = hasSecondFloor ? 2 : 1;
+    let tMinX = Infinity;
+    let tMaxX = -Infinity;
+    let tMinZ = Infinity;
+    let tMaxZ = -Infinity;
+
+    rooms.forEach((r) => {
+      const rx = (Number(r.x) + Number(r.w) / 2 - plotW / 2) * scaleFactor;
+      const rz = (Number(r.y) + Number(r.d) / 2 - plotD / 2) * scaleFactor;
+      const rw = Math.max(0.15, Number(r.w) * scaleFactor);
+      const rd = Math.max(0.15, Number(r.d) * scaleFactor);
+      const isUpper = r.floor === 2;
+      const isPorch = r.type === 'porch';
+      const yBottom = isUpper ? 0.72 : 0;
+      const h = isPorch ? 0.14 : isUpper ? 0.68 : 0.72;
+      const colors = isPorch
+        ? { ...upperColors, top: '#004E5C' }
+        : isUpper
+          ? upperColors
+          : wallColors;
+
+      faces.push(...createBoxFaces(rx, yBottom, rz, rw, h, rd, colors));
+
+      if ((r.floor ?? 1) === topFloorNum && !isPorch) {
+        tMinX = Math.min(tMinX, rx - rw / 2);
+        tMaxX = Math.max(tMaxX, rx + rw / 2);
+        tMinZ = Math.min(tMinZ, rz - rd / 2);
+        tMaxZ = Math.max(tMaxZ, rz + rd / 2);
+      }
+    });
+
+    if (Number.isFinite(tMinX)) {
+      roofCx = (tMinX + tMaxX) / 2;
+      roofCz = (tMinZ + tMaxZ) / 2;
+      roofW = Math.max(0.8, tMaxX - tMinX);
+      roofD = Math.max(0.8, tMaxZ - tMinZ);
+    }
+  } else {
+    faces.push(...createBoxFaces(bCx, 0, bCz, bw, 0.72, bd, wallColors));
+    if (hasSecondFloor) {
+      faces.push(...createBoxFaces(bCx, 0.72, bCz, bw * 0.92, 0.68, bd * 0.92, upperColors));
+    }
+  }
+
+  const hw = (roofW * 1.04) / 2;
+  const hd = (roofD * 1.04) / 2;
   if (project.roofStyle === 'Butterfly') {
-    faces.push(...createBoxFaces(bCx, 0, bCz, bw * 0.92, 0.95, bd * 0.86, wallColors));
-    const hw = (bw * 0.96) / 2;
-    const hd = (bd * 0.9) / 2;
     faces.push({
       points: [
-        { x: bCx - hw, y: 1.48, z: bCz - hd },
-        { x: bCx, y: 0.95, z: bCz - hd },
-        { x: bCx, y: 0.95, z: bCz + hd },
-        { x: bCx - hw, y: 1.48, z: bCz + hd },
+        { x: roofCx - hw, y: roofBaseY + 0.5, z: roofCz - hd },
+        { x: roofCx, y: roofBaseY, z: roofCz - hd },
+        { x: roofCx, y: roofBaseY, z: roofCz + hd },
+        { x: roofCx - hw, y: roofBaseY + 0.5, z: roofCz + hd },
       ],
       fill: '#1E293B',
       stroke: '#06B6D4',
@@ -127,28 +191,25 @@ function buildMassingFaces(project, showSetbacks) {
     });
     faces.push({
       points: [
-        { x: bCx, y: 0.95, z: bCz - hd },
-        { x: bCx + hw, y: 1.48, z: bCz - hd },
-        { x: bCx + hw, y: 1.48, z: bCz + hd },
-        { x: bCx, y: 0.95, z: bCz + hd },
+        { x: roofCx, y: roofBaseY, z: roofCz - hd },
+        { x: roofCx + hw, y: roofBaseY + 0.5, z: roofCz - hd },
+        { x: roofCx + hw, y: roofBaseY + 0.5, z: roofCz + hd },
+        { x: roofCx, y: roofBaseY, z: roofCz + hd },
       ],
       fill: '#283548',
       stroke: '#06B6D4',
       strokeWidth: 1.4,
     });
   } else if (project.roofStyle === 'Gabled' || project.roofStyle === 'Hip Roof') {
-    faces.push(...createBoxFaces(bCx, 0, bCz, bw * 0.88, 0.72, bd * 0.82, wallColors));
-    const hw = (bw * 0.96) / 2;
-    const hd = (bd * 0.9) / 2;
-    const yEave = 0.72;
-    const yRidge = 1.28;
+    const yEave = roofBaseY;
+    const yRidge = roofBaseY + 0.54;
     const ridgeW = project.roofStyle === 'Hip Roof' ? hw * 0.55 : hw;
     faces.push({
       points: [
-        { x: bCx - hw, y: yEave, z: bCz + hd },
-        { x: bCx + hw, y: yEave, z: bCz + hd },
-        { x: bCx + ridgeW, y: yRidge, z: bCz },
-        { x: bCx - ridgeW, y: yRidge, z: bCz },
+        { x: roofCx - hw, y: yEave, z: roofCz + hd },
+        { x: roofCx + hw, y: yEave, z: roofCz + hd },
+        { x: roofCx + ridgeW, y: yRidge, z: roofCz },
+        { x: roofCx - ridgeW, y: yRidge, z: roofCz },
       ],
       fill: '#1E293B',
       stroke: '#06B6D4',
@@ -156,26 +217,20 @@ function buildMassingFaces(project, showSetbacks) {
     });
     faces.push({
       points: [
-        { x: bCx - hw, y: yEave, z: bCz - hd },
-        { x: bCx + hw, y: yEave, z: bCz - hd },
-        { x: bCx + ridgeW, y: yRidge, z: bCz },
-        { x: bCx - ridgeW, y: yRidge, z: bCz },
+        { x: roofCx - hw, y: yEave, z: roofCz - hd },
+        { x: roofCx + hw, y: yEave, z: roofCz - hd },
+        { x: roofCx + ridgeW, y: yRidge, z: roofCz },
+        { x: roofCx - ridgeW, y: yRidge, z: roofCz },
       ],
       fill: '#283548',
       stroke: '#06B6D4',
       strokeWidth: 1.3,
     });
   } else {
-    faces.push(...createBoxFaces(bCx, 0, bCz, bw * 0.92, 0.72, bd * 0.88, wallColors));
-    if (project.floors !== 'Ground') {
-      faces.push(
-        ...createBoxFaces(bCx - bw * 0.05, 0.72, bCz - bd * 0.04, bw * 0.78, 0.68, bd * 0.72, upperColors),
-      );
-    }
     faces.push(
-      ...createBoxFaces(bCx + bw * 0.25, 0.65, bCz + bd * 0.34, bw * 0.42, 0.09, bd * 0.26, {
+      ...createBoxFaces(roofCx, roofBaseY, roofCz, roofW * 1.03, 0.1, roofD * 1.03, {
         ...upperColors,
-        top: '#004E5C',
+        top: '#1E293B',
       }),
     );
   }

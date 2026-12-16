@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import apiClient, { getApiErrorMessage } from '../api/apiClient';
 import { Blueprint2D } from '../components/Blueprint2D';
+import { CadMassingViewport } from '../components/CadMassingViewport';
 import { CadNavbar } from '../components/CadNavbar';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { useAuth } from '../context/authUtils';
@@ -70,7 +71,7 @@ function RoofSchematicSvg({ style, active }) {
 }
 
 const INITIAL_FORM = {
-  title: 'Cedar Ridge Residence',
+  title: '',
   step: 1,
   plotWidth: 40,
   plotLength: 60,
@@ -96,12 +97,17 @@ export default function WizardPage() {
     ((INITIAL_FORM.plotWidth * INITIAL_FORM.plotLength) / SQFT_PER_CENT).toFixed(2),
   );
   const [savedProjects, setSavedProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token) {
+      setLoadingProjects(false);
+      return undefined;
+    }
     let cancelled = false;
+    setLoadingProjects(true);
     apiClient
       .get('/projects', {
         headers: { Authorization: `Bearer ${token}` },
@@ -113,6 +119,9 @@ export default function WizardPage() {
       })
       .catch(() => {
         // Ignore transient network errors when listing saved projects
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProjects(false);
       });
     return () => {
       cancelled = true;
@@ -186,21 +195,25 @@ export default function WizardPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0F172A] text-[#F1F5F9] font-body antialiased">
-      <CadNavbar projectName={form.title} roleLabel="Homeowner" />
+      <CadNavbar projectName={form.title || 'New Residence Draft'} roleLabel="Homeowner" />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[420px_1fr] min-h-0">
         {/* LEFT PANEL: 4-STEP HOUSE REQUIREMENT WIZARD */}
         <aside className="bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-[#1E293B] flex flex-col justify-between min-h-0">
           <div className="p-5 flex flex-col gap-5 overflow-y-auto studio-scroll">
             {/* Saved Projects Quick Switcher */}
-            {savedProjects.length > 0 && (
-              <div className="rounded-md bg-dark-surface-container border border-[#1E293B] p-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FolderOpen className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
-                  <span className="font-label text-[12px] text-dark-on-surface-variant truncate">
-                    Saved Plans ({savedProjects.length})
-                  </span>
-                </div>
+            <div className="rounded-md bg-dark-surface-container border border-[#1E293B] p-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FolderOpen className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
+                <span className="font-label text-[12px] text-dark-on-surface-variant truncate">
+                  {loadingProjects
+                    ? 'Loading saved plans...'
+                    : savedProjects.length > 0
+                      ? `Saved Plans (${savedProjects.length})`
+                      : 'No saved projects yet'}
+                </span>
+              </div>
+              {savedProjects.length > 0 && (
                 <select
                   aria-label="Open saved project"
                   defaultValue=""
@@ -218,8 +231,8 @@ export default function WizardPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Wizard Header & Stepper Tabs */}
             <div className="flex flex-col gap-3">
@@ -275,7 +288,7 @@ export default function WizardPage() {
                     type="text"
                     value={form.title}
                     onChange={(e) => updateForm({ title: e.target.value })}
-                    placeholder="Cedar Ridge Residence"
+                    placeholder="Enter residence name (e.g. Plot 42 Residence)"
                     className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] px-3 py-2 font-body text-[14px] text-[#F1F5F9] focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
                   />
                 </label>
@@ -802,35 +815,28 @@ export default function WizardPage() {
                   {preview.error}
                 </div>
               )
-            ) : (
+            ) : preview.layout ? (
               <div
                 style={{ transform: `scale(${form.zoom / 100})` }}
-                className="transition-transform duration-150 flex items-center justify-center w-full max-w-2xl"
+                className="transition-transform duration-150 w-full max-w-xl"
               >
-                <svg viewBox="0 0 640 420" className="w-full h-auto" role="img" aria-label="3D Isometric preview">
-                  <polygon points="320,340 500,255 320,170 140,255" fill="#172138" stroke="#06B6D4" strokeWidth="1.5" />
-                  <polygon points="140,255 320,340 320,250 140,165" fill="#131C31" stroke="#06B6D4" strokeWidth="1.5" />
-                  <polygon points="320,340 500,255 500,165 320,250" fill="#1E293B" stroke="#06B6D4" strokeWidth="1.5" />
-                  {form.floors === 2 && (
-                    <g>
-                      <polygon points="140,165 320,250 320,180 140,95" fill="#172138" stroke="#06B6D4" strokeWidth="1.5" />
-                      <polygon points="320,250 500,165 500,95 320,180" fill="#222A3D" stroke="#06B6D4" strokeWidth="1.5" />
-                    </g>
-                  )}
-                  <polygon
-                    points={
-                      form.floors === 2
-                        ? '320,180 500,95 320,30 140,95'
-                        : '320,250 500,165 320,100 140,165'
-                    }
-                    fill="rgba(6, 182, 212, 0.16)"
-                    stroke="#06B6D4"
-                    strokeWidth="2"
-                  />
-                  <text x="320" y="380" textAnchor="middle" fill="#06B6D4" fontFamily="Spline Sans Mono, monospace" fontSize="12">
-                    {form.floors === 2 ? 'G+1' : 'GROUND'} · {form.roofStyle.toUpperCase()} ROOF
-                  </text>
-                </svg>
+                <CadMassingViewport
+                  project={{
+                    name: form.title || 'New Residence Draft',
+                    plotWidth: form.plotWidth,
+                    plotDepth: form.plotLength,
+                    plotSize: `${form.plotWidth} × ${form.plotLength} ft`,
+                    totalSqFt: preview.layout.totalSqFt ?? 0,
+                    floors: form.floors === 2 ? 'G+1' : 'Ground',
+                    roofStyle: form.roofStyle,
+                    setbacks: preview.layout.buildable?.margins,
+                    layoutJson: preview.layout,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="rounded-md bg-dark-surface-container border border-warning px-5 py-4 font-body text-[13px] text-amber-200 max-w-md text-center">
+                {preview.error}
               </div>
             )}
 

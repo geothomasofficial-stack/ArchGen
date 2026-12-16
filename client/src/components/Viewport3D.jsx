@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildResidenceModel } from '../three/buildResidenceModel';
+import {
+  clampWalkPosition,
+  computeWalkBounds,
+  getCameraPresetForState,
+} from '../three/walkthroughCamera';
 
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
@@ -10,49 +15,11 @@ const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
-function getCameraPresetForState(mode, room) {
-  const rx = room.center3D[0];
-  const rz = room.center3D[2];
-
-  if (mode === 'walk') {
-    const eyeY = room.floor === 'upper' ? 16.1 : 6.1;
-    switch (room.id) {
-      case 'living':
-        return { pos: [-15.5, eyeY, 10.5], look: [-6, eyeY - 0.5, -2] };
-      case 'kitchen':
-        return { pos: [-15.5, eyeY, -8.0], look: [-6, eyeY - 0.6, -12.5] };
-      case 'porch':
-        return { pos: [11, eyeY - 0.2, 14.5], look: [10, eyeY - 0.2, 5.5] };
-      case 'bed3':
-        return { pos: [6.0, eyeY, -4.5], look: [13.5, eyeY - 0.6, -11.5] };
-      case 'master':
-        return { pos: [-14.0, eyeY, 5.5], look: [-6.0, eyeY - 0.5, -1.5] };
-      case 'bed2':
-        return { pos: [5.5, eyeY, -1.5], look: [12.0, eyeY - 0.5, -9.0] };
-      case 'baths':
-      default:
-        return { pos: [5.5, eyeY, 3.0], look: [14.0, eyeY - 0.5, 3.0] };
-    }
-  }
-
-  if (mode === 'dollhouse') {
-    return {
-      pos: [rx * 0.35 + 24, 36, rz * 0.35 + 28],
-      look: [rx * 0.45, 5.5, rz * 0.45],
-    };
-  }
-
-  const signX = rx >= 0 ? 1 : -1;
-  return {
-    pos: [signX * 32 + rx * 0.25, 24, 38 + rz * 0.15],
-    look: [rx * 0.28, 7.5, rz * 0.25],
-  };
-}
-
 export function Viewport3D({
   mode,
   selectedRoomId,
   rooms,
+  layout,
   exteriorHex,
   interiorHex,
   roofHex,
@@ -62,7 +29,11 @@ export function Viewport3D({
   const mountRef = useRef(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
+  const sceneRef = useRef(null);
   const modelRef = useRef(null);
+  const renderCapsRef = useRef({ isSoftwareGl: false, maxAnisotropy: 1 });
+  const controlsRef = useRef(null);
+  const walkBoundsRef = useRef(computeWalkBounds(rooms));
   const requestRenderRef = useRef(() => {});
   const cameraTransitionRef = useRef({
     active: false,
@@ -73,10 +44,33 @@ export function Viewport3D({
   const onSelectRoomRef = useRef(onSelectRoom);
   const interiorLightRef = useRef(null);
   const upperLightRef = useRef(null);
+  const styleRef = useRef({
+    exteriorHex,
+    interiorHex,
+    roofHex,
+    floorTexture,
+    selectedRoomId,
+    mode,
+  });
+
+  useEffect(() => {
+    styleRef.current = {
+      exteriorHex,
+      interiorHex,
+      roofHex,
+      floorTexture,
+      selectedRoomId,
+      mode,
+    };
+  }, [exteriorHex, interiorHex, roofHex, floorTexture, selectedRoomId, mode]);
 
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    walkBoundsRef.current = computeWalkBounds(rooms);
+  }, [rooms]);
 
   useEffect(() => {
     onSelectRoomRef.current = onSelectRoom;
@@ -145,6 +139,7 @@ export function Viewport3D({
     container.appendChild(canvas);
 
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -162,6 +157,7 @@ export function Viewport3D({
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
     controls.target.set(0, 7.5, 0);
     controls.update();
+    controlsRef.current = controls;
 
     const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.95);
     scene.add(hemiLight);
@@ -197,7 +193,8 @@ export function Viewport3D({
     upperLightRef.current = upperLight;
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    const model = buildResidenceModel(isSoftwareGl, maxAnisotropy, rooms);
+    renderCapsRef.current = { isSoftwareGl, maxAnisotropy };
+    const model = buildResidenceModel(isSoftwareGl, maxAnisotropy, rooms, layout);
     model.setExteriorColor(exteriorHex);
     model.setInteriorColor(interiorHex);
     model.setRoofColor(roofHex);
@@ -274,6 +271,15 @@ export function Viewport3D({
         }
 
         controls.update();
+        if (modeRef.current === 'walk' && !tr.active) {
+          const clamped = clampWalkPosition(
+            camera.position.x,
+            camera.position.z,
+            walkBoundsRef.current,
+          );
+          camera.position.x = clamped.x;
+          camera.position.z = clamped.z;
+        }
         renderer.render(scene, camera);
 
         const done = () => {
@@ -319,7 +325,9 @@ export function Viewport3D({
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(model.clickTargets, false);
+      const currentModel = modelRef.current;
+      if (!currentModel) return;
+      const hits = raycaster.intersectObjects(currentModel.clickTargets, false);
       if (hits.length > 0) {
         const roomId = hits[0].object.userData.roomId;
         if (roomId) {
@@ -361,12 +369,15 @@ export function Viewport3D({
 
       if (moved) {
         cameraTransitionRef.current.active = false;
-        const nextX = THREE.MathUtils.clamp(camera.position.x + _targetPos.x, -18, 18);
-        const nextZ = THREE.MathUtils.clamp(camera.position.z + _targetPos.z, -14, 15);
-        const dx = nextX - camera.position.x;
-        const dz = nextZ - camera.position.z;
-        camera.position.x = nextX;
-        camera.position.z = nextZ;
+        const clamped = clampWalkPosition(
+          camera.position.x + _targetPos.x,
+          camera.position.z + _targetPos.z,
+          walkBoundsRef.current,
+        );
+        const dx = clamped.x - camera.position.x;
+        const dz = clamped.z - camera.position.z;
+        camera.position.x = clamped.x;
+        camera.position.z = clamped.z;
         controls.target.x += dx;
         controls.target.z += dz;
         requestRender();
@@ -403,17 +414,45 @@ export function Viewport3D({
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       window.removeEventListener('keydown', onKeyDown);
       controls.dispose();
-      model.dispose();
+      if (modelRef.current) {
+        scene.remove(modelRef.current.root);
+        modelRef.current.dispose();
+      }
       envTex.dispose();
       renderer?.dispose();
       if (canvas.parentElement === container) {
         container.removeChild(canvas);
       }
+      sceneRef.current = null;
       modelRef.current = null;
     };
     // Initial scene setup runs once on mount; material and mode updates run in separate effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const prev = modelRef.current;
+    if (prev) {
+      scene.remove(prev.root);
+      prev.dispose();
+    }
+
+    const { isSoftwareGl, maxAnisotropy } = renderCapsRef.current;
+    const nextModel = buildResidenceModel(isSoftwareGl, maxAnisotropy, rooms, layout);
+    const s = styleRef.current;
+    nextModel.setExteriorColor(s.exteriorHex);
+    nextModel.setInteriorColor(s.interiorHex);
+    nextModel.setRoofColor(s.roofHex);
+    nextModel.setFloorTexture(s.floorTexture);
+    nextModel.setSelectedRoom(s.selectedRoomId, rooms);
+    nextModel.setModeAppearance(s.mode);
+    scene.add(nextModel.root);
+    modelRef.current = nextModel;
+    requestRenderRef.current();
+  }, [layout, rooms]);
 
   useEffect(() => {
     const model = modelRef.current;
@@ -456,9 +495,26 @@ export function Viewport3D({
       upperLightRef.current.intensity = 16 * boost;
     }
 
-    const activeRoom = rooms.find((r) => r.id === selectedRoomId) ?? rooms[0];
+    const activeRoom =
+      rooms.find((r) => r.id === selectedRoomId) ??
+      rooms.find((r) => r.id === 'living' || /living/i.test(r.name || '')) ??
+      rooms[0];
+
+    const controls = controlsRef.current;
+    if (controls) {
+      if (mode === 'walk') {
+        controls.minDistance = 0.5;
+        controls.maxDistance = 12;
+        controls.maxPolarAngle = Math.PI * 0.65;
+      } else {
+        controls.minDistance = 2;
+        controls.maxDistance = 95;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      }
+    }
+
     if (activeRoom && mode !== 'blueprint') {
-      const preset = getCameraPresetForState(mode, activeRoom);
+      const preset = getCameraPresetForState(mode, activeRoom, rooms);
       _targetPos.set(...preset.pos);
       _targetLook.set(...preset.look);
       cameraTransitionRef.current.pos.copy(_targetPos);
@@ -516,11 +572,13 @@ export function Viewport3D({
               <polygon points="250,235 430,322 430,252 250,165" fill={interiorHex} stroke="#475569" strokeWidth="1" />
               <polygon points="180,255 245,286 245,232 180,201" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
               <polygon points="375,320 455,281 455,227 375,266" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
-              <g style={{ opacity: mode === 'dollhouse' ? 0.45 : 1 }}>
-                <polygon points="165,198 340,283 340,205 165,120" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-                <polygon points="340,283 515,198 515,120 340,205" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-                <polygon points="390,224 475,183 475,139 390,180" fill="rgba(6, 182, 212, 0.3)" stroke="#06B6D4" strokeWidth="1.2" />
-              </g>
+              {(layout?.floors === 2 || rooms.some((r) => r.floor === 'upper')) && (
+                <g style={{ opacity: mode === 'dollhouse' ? 0.45 : 1 }}>
+                  <polygon points="165,198 340,283 340,205 165,120" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+                  <polygon points="340,283 515,198 515,120 340,205" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
+                  <polygon points="390,224 475,183 475,139 390,180" fill="rgba(6, 182, 212, 0.3)" stroke="#06B6D4" strokeWidth="1.2" />
+                </g>
+              )}
               {mode !== 'dollhouse' && (
                 <g>
                   <polygon points="340,205 525,115 340,40 155,115" fill={roofHex} stroke="#06B6D4" strokeWidth="2" />
@@ -529,7 +587,7 @@ export function Viewport3D({
               )}
               <line x1="145" y1="395" x2="340" y2="435" stroke="#06B6D4" strokeWidth="1" />
               <text x="235" y="428" textAnchor="middle" fill="#06B6D4" fontFamily="Spline Sans Mono, monospace" fontSize="11">
-                40.0 ft FRONTAGE
+                {`${Number(layout?.plotWidth || 0)}×${Number(layout?.plotLength || 0)} ft · ${layout?.roofStyle || 'Flat Modern'}`}
               </text>
             </g>
           )}
@@ -547,7 +605,7 @@ export function Viewport3D({
       />
       {mode === 'walk' && (
         <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0F172A]/90 border border-[#1E293B] font-mono text-[11px] text-dark-on-surface-variant whitespace-nowrap">
-          {`EYE-LEVEL VIEW · 5' 6" CAMERA · Drag to look · WASD to step`}
+          {`EYE-LEVEL VIEW · 5.5 ft CAMERA · Drag to look · WASD to walk`}
         </div>
       )}
     </div>
