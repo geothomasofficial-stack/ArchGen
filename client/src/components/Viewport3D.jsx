@@ -127,11 +127,11 @@ export function Viewport3D({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.04;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setClearColor(0x000000, 0);
+    renderer.setClearColor(0xefece6, 1);
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -139,6 +139,7 @@ export function Viewport3D({
     container.appendChild(canvas);
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xefece6);
     sceneRef.current = scene;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -159,10 +160,13 @@ export function Viewport3D({
     controls.update();
     controlsRef.current = controls;
 
-    const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.95);
+    const ambientLight = new THREE.AmbientLight(0xfffdf8, 0.55);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xfffdf7, 0xd6cfc2, 1.05);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.0);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
     keyLight.position.set(34, 48, 30);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 2048;
@@ -178,7 +182,7 @@ export function Viewport3D({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.7);
+    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.85);
     rimLight.position.set(-32, 24, -36);
     scene.add(rimLight);
 
@@ -528,65 +532,65 @@ export function Viewport3D({
   if (webglUnavailable) {
     const patternUrl = `url(#fallback-tex-${floorTexture})`;
     return (
-      <div className="w-full h-full flex items-center justify-center p-6 pt-16 pb-20">
+      <div className="w-full h-full flex items-center justify-center p-6 pt-16 pb-20 bg-[#EFECE6]">
         <svg
           viewBox="0 0 680 460"
-          className="w-full max-w-2xl h-auto"
+          className="w-full max-w-2xl h-auto rounded-xl bg-[#FFFDF9] border border-[#E7E5E4] shadow-sm p-2"
           role="img"
           aria-label="Interactive architectural model viewport"
         >
           <defs>
             <pattern id="fallback-tex-wood" width="20" height="8" patternUnits="userSpaceOnUse">
-              <rect width="20" height="8" fill="#5C3D28" />
-              <line x1="0" y1="4" x2="20" y2="4" stroke="#3E2718" strokeWidth="0.8" />
-              <line x1="10" y1="0" x2="10" y2="4" stroke="#3E2718" strokeWidth="0.8" />
+              <rect width="20" height="8" fill="#EFE0CE" />
+              <line x1="0" y1="4" x2="20" y2="4" stroke="#D8C0A6" strokeWidth="0.8" />
+              <line x1="10" y1="0" x2="10" y2="4" stroke="#D8C0A6" strokeWidth="0.8" />
             </pattern>
             <pattern id="fallback-tex-tile" width="16" height="16" patternUnits="userSpaceOnUse">
-              <rect width="16" height="16" fill="#CBD5E1" />
-              <path d="M 16 0 L 0 0 0 16" fill="none" stroke="#94A3B8" strokeWidth="0.8" />
+              <rect width="16" height="16" fill="#F4F2EE" />
+              <path d="M 16 0 L 0 0 0 16" fill="none" stroke="#DDD9D2" strokeWidth="0.8" />
             </pattern>
             <pattern id="fallback-tex-granite" width="12" height="12" patternUnits="userSpaceOnUse">
-              <rect width="12" height="12" fill="#334155" />
-              <circle cx="3" cy="3" r="0.8" fill="#64748B" />
-              <circle cx="9" cy="8" r="0.9" fill="#1E293B" />
+              <rect width="12" height="12" fill="#E7E5E4" />
+              <circle cx="3" cy="3" r="0.8" fill="#A8A29E" />
+              <circle cx="9" cy="8" r="0.9" fill="#78716C" />
             </pattern>
           </defs>
           {mode === 'walk' ? (
             <g>
-              <polygon points="80,50 600,50 480,140 200,140" fill="#0F172A" stroke="#1E293B" strokeWidth="1.5" />
-              <polygon points="80,50 200,140 200,320 80,410" fill={interiorHex} stroke="#06B6D4" strokeWidth="1.2" />
-              <polygon points="600,50 480,140 480,320 600,410" fill="#CBD5E1" stroke="#06B6D4" strokeWidth="1.2" />
-              <rect x="200" y="140" width="280" height="180" fill={interiorHex} stroke="#1E293B" strokeWidth="1.5" />
-              <polygon points="200,320 480,320 600,410 80,410" fill={patternUrl} stroke="#06B6D4" strokeWidth="1.5" />
-              <rect x="240" y="165" width="200" height="105" fill="rgba(6, 182, 212, 0.22)" stroke="#06B6D4" strokeWidth="1.5" />
-              <text x="340" y="295" textAnchor="middle" fill="#0F172A" fontFamily="Spline Sans Mono, monospace" fontSize="11">
+              <polygon points="80,50 600,50 480,140 200,140" fill="#F3F1EC" stroke="#E7E5E4" strokeWidth="1.5" />
+              <polygon points="80,50 200,140 200,320 80,410" fill={interiorHex} stroke="#1C1917" strokeWidth="1.2" />
+              <polygon points="600,50 480,140 480,320 600,410" fill="#E7E5E4" stroke="#1C1917" strokeWidth="1.2" />
+              <rect x="200" y="140" width="280" height="180" fill={interiorHex} stroke="#1C1917" strokeWidth="1.5" />
+              <polygon points="200,320 480,320 600,410 80,410" fill={patternUrl} stroke="#1C1917" strokeWidth="1.5" />
+              <rect x="240" y="165" width="200" height="105" fill="rgba(2, 132, 199, 0.14)" stroke="#0284C7" strokeWidth="1.5" />
+              <text x="340" y="295" textAnchor="middle" fill="#1C1917" fontFamily="Spline Sans Mono, monospace" fontSize="11">
                 {`EYE-LEVEL VIEW · 5' 6" CAMERA`}
               </text>
             </g>
           ) : (
             <g>
-              <polygon points="340,400 590,280 340,160 90,280" fill="rgba(15, 23, 42, 0.8)" stroke="#334155" strokeWidth="1.5" strokeDasharray="5 4" />
-              <polygon points="340,375 535,280 340,185 145,280" fill={patternUrl} stroke="#06B6D4" strokeWidth="1.5" />
-              <polygon points="145,280 340,375 340,285 145,190" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-              <polygon points="340,375 535,280 535,190 340,285" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-              <polygon points="250,235 430,322 430,252 250,165" fill={interiorHex} stroke="#475569" strokeWidth="1" />
-              <polygon points="180,255 245,286 245,232 180,201" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
-              <polygon points="375,320 455,281 455,227 375,266" fill="rgba(6, 182, 212, 0.28)" stroke="#06B6D4" strokeWidth="1.2" />
+              <polygon points="340,400 590,280 340,160 90,280" fill="#FAF7F2" stroke="#A8A29E" strokeWidth="1.5" strokeDasharray="5 4" />
+              <polygon points="340,375 535,280 340,185 145,280" fill={patternUrl} stroke="#1C1917" strokeWidth="1.4" />
+              <polygon points="145,280 340,375 340,285 145,190" fill={exteriorHex} stroke="#1C1917" strokeWidth="1.2" />
+              <polygon points="340,375 535,280 535,190 340,285" fill={exteriorHex} stroke="#1C1917" strokeWidth="1.2" />
+              <polygon points="250,235 430,322 430,252 250,165" fill={interiorHex} stroke="#57534E" strokeWidth="1" />
+              <polygon points="180,255 245,286 245,232 180,201" fill="rgba(2, 132, 199, 0.22)" stroke="#0284C7" strokeWidth="1.2" />
+              <polygon points="375,320 455,281 455,227 375,266" fill="rgba(2, 132, 199, 0.22)" stroke="#0284C7" strokeWidth="1.2" />
               {(layout?.floors === 2 || rooms.some((r) => r.floor === 'upper')) && (
                 <g style={{ opacity: mode === 'dollhouse' ? 0.45 : 1 }}>
-                  <polygon points="165,198 340,283 340,205 165,120" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-                  <polygon points="340,283 515,198 515,120 340,205" fill={exteriorHex} stroke="#06B6D4" strokeWidth="1.2" />
-                  <polygon points="390,224 475,183 475,139 390,180" fill="rgba(6, 182, 212, 0.3)" stroke="#06B6D4" strokeWidth="1.2" />
+                  <polygon points="165,198 340,283 340,205 165,120" fill={exteriorHex} stroke="#1C1917" strokeWidth="1.2" />
+                  <polygon points="340,283 515,198 515,120 340,205" fill={exteriorHex} stroke="#1C1917" strokeWidth="1.2" />
+                  <polygon points="390,224 475,183 475,139 390,180" fill="rgba(2, 132, 199, 0.22)" stroke="#0284C7" strokeWidth="1.2" />
                 </g>
               )}
               {mode !== 'dollhouse' && (
                 <g>
-                  <polygon points="340,205 525,115 340,40 155,115" fill={roofHex} stroke="#06B6D4" strokeWidth="2" />
-                  <line x1="340" y1="40" x2="340" y2="205" stroke="rgba(6, 182, 212, 0.4)" strokeWidth="1" strokeDasharray="4 3" />
+                  <polygon points="340,205 525,115 340,40 155,115" fill={roofHex} stroke="#1C1917" strokeWidth="1.8" />
+                  <line x1="340" y1="40" x2="340" y2="205" stroke="rgba(28, 25, 23, 0.35)" strokeWidth="1" strokeDasharray="4 3" />
                 </g>
               )}
-              <line x1="145" y1="395" x2="340" y2="435" stroke="#06B6D4" strokeWidth="1" />
-              <text x="235" y="428" textAnchor="middle" fill="#06B6D4" fontFamily="Spline Sans Mono, monospace" fontSize="11">
+              <line x1="145" y1="395" x2="340" y2="435" stroke="#C2410C" strokeWidth="1" />
+              <text x="235" y="428" textAnchor="middle" fill="#1C1917" fontFamily="Spline Sans Mono, monospace" fontSize="11">
                 {`${Number(layout?.plotWidth || 0)}×${Number(layout?.plotLength || 0)} ft · ${layout?.roofStyle || 'Flat Modern'}`}
               </text>
             </g>
@@ -597,14 +601,14 @@ export function Viewport3D({
   }
 
   return (
-    <div className="relative w-full h-full min-h-105">
+    <div className="relative w-full h-full min-h-105 bg-[#EFECE6]">
       <div
         ref={mountRef}
         className="w-full h-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D architectural model viewport"
       />
       {mode === 'walk' && (
-        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0F172A]/90 border border-[#1E293B] font-mono text-[11px] text-dark-on-surface-variant whitespace-nowrap">
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#FFFFFF]/95 border border-[#E7E5E4] shadow-xs font-mono text-[11px] text-[#57534E] whitespace-nowrap">
           {`EYE-LEVEL VIEW · 5.5 ft CAMERA · Drag to look · WASD to walk`}
         </div>
       )}

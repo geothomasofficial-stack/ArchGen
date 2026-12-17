@@ -25,7 +25,7 @@ function faceDepth(points, yawDeg, pitchDeg) {
   return sum / points.length;
 }
 
-function createBoxFaces(cx, yBottom, cz, w, h, d, colors, stroke = '#06B6D4', strokeWidth = 1.2) {
+function createBoxFaces(cx, yBottom, cz, w, h, d, colors, stroke = '#1C1917', strokeWidth = 1.1) {
   const hw = w / 2;
   const hd = d / 2;
   const yTop = yBottom + h;
@@ -45,7 +45,7 @@ function createBoxFaces(cx, yBottom, cz, w, h, d, colors, stroke = '#06B6D4', st
     { points: [p100, p101, p111, p110], fill: colors.right, stroke, strokeWidth },
     { points: [p000, p001, p011, p010], fill: colors.left, stroke, strokeWidth },
     { points: [p000, p100, p110, p010], fill: colors.back, stroke, strokeWidth },
-    { points: [p010, p110, p111, p011], fill: colors.top, stroke, strokeWidth: strokeWidth + 0.2 },
+    { points: [p010, p110, p111, p011], fill: colors.top, stroke, strokeWidth: strokeWidth + 0.15 },
   ];
 }
 
@@ -65,8 +65,8 @@ function buildMassingFaces(project, showSetbacks) {
       { x: pw / 2, y: 0, z: pd / 2 },
       { x: -pw / 2, y: 0, z: pd / 2 },
     ],
-    fill: 'rgba(15,23,42,0.72)',
-    stroke: '#334155',
+    fill: '#FFFDF9',
+    stroke: '#A8A29E',
     strokeWidth: 1,
     dashed: true,
   });
@@ -95,27 +95,27 @@ function buildMassingFaces(project, showSetbacks) {
         { x: bCx + bw / 2, y: 0.01, z: bCz + bd / 2 },
         { x: bCx - bw / 2, y: 0.01, z: bCz + bd / 2 },
       ],
-      fill: 'rgba(6,182,212,0.06)',
-      stroke: 'rgba(6,182,212,0.55)',
+      fill: 'rgba(194, 65, 12, 0.08)',
+      stroke: 'rgba(194, 65, 12, 0.6)',
       strokeWidth: 1,
       dashed: true,
     });
   }
 
   const wallColors = {
-    top: '#1E293B',
-    front: '#E2E8F0',
-    right: '#CBD5E1',
-    left: '#CBD5E1',
-    back: '#94A3B8',
+    top: '#D6D3D1',
+    front: '#FFFFFF',
+    right: '#F3F1EC',
+    left: '#EFECE6',
+    back: '#E7E5E4',
   };
 
   const upperColors = {
-    top: '#1E293B',
-    front: '#F1F5F9',
-    right: '#CBD5E1',
-    left: '#E2E8F0',
-    back: '#94A3B8',
+    top: '#D6D3D1',
+    front: '#FAF9F6',
+    right: '#E7E5E4',
+    left: '#F3F1EC',
+    back: '#D6D3D1',
   };
 
   const rooms = project.layoutJson?.rooms;
@@ -147,7 +147,7 @@ function buildMassingFaces(project, showSetbacks) {
       const yBottom = isUpper ? 0.72 : 0;
       const h = isPorch ? 0.14 : isUpper ? 0.68 : 0.72;
       const colors = isPorch
-        ? { ...upperColors, top: '#004E5C' }
+        ? { ...upperColors, top: '#FFEDD5', front: '#FFF7ED' }
         : isUpper
           ? upperColors
           : wallColors;
@@ -185,9 +185,9 @@ function buildMassingFaces(project, showSetbacks) {
         { x: roofCx, y: roofBaseY, z: roofCz + hd },
         { x: roofCx - hw, y: roofBaseY + 0.5, z: roofCz + hd },
       ],
-      fill: '#1E293B',
-      stroke: '#06B6D4',
-      strokeWidth: 1.4,
+      fill: '#9A3412',
+      stroke: '#1C1917',
+      strokeWidth: 1.2,
     });
     faces.push({
       points: [
@@ -196,9 +196,9 @@ function buildMassingFaces(project, showSetbacks) {
         { x: roofCx + hw, y: roofBaseY + 0.5, z: roofCz + hd },
         { x: roofCx, y: roofBaseY, z: roofCz + hd },
       ],
-      fill: '#283548',
-      stroke: '#06B6D4',
-      strokeWidth: 1.4,
+      fill: '#C2410C',
+      stroke: '#1C1917',
+      strokeWidth: 1.2,
     });
   } else if (project.roofStyle === 'Gabled' || project.roofStyle === 'Hip Roof') {
     const yEave = roofBaseY;
@@ -211,9 +211,9 @@ function buildMassingFaces(project, showSetbacks) {
         { x: roofCx + ridgeW, y: yRidge, z: roofCz },
         { x: roofCx - ridgeW, y: yRidge, z: roofCz },
       ],
-      fill: '#1E293B',
-      stroke: '#06B6D4',
-      strokeWidth: 1.3,
+      fill: '#C2410C',
+      stroke: '#1C1917',
+      strokeWidth: 1.2,
     });
     faces.push({
       points: [
@@ -222,15 +222,15 @@ function buildMassingFaces(project, showSetbacks) {
         { x: roofCx + ridgeW, y: yRidge, z: roofCz },
         { x: roofCx - ridgeW, y: yRidge, z: roofCz },
       ],
-      fill: '#283548',
-      stroke: '#06B6D4',
-      strokeWidth: 1.3,
+      fill: '#9A3412',
+      stroke: '#1C1917',
+      strokeWidth: 1.2,
     });
   } else {
     faces.push(
       ...createBoxFaces(roofCx, roofBaseY, roofCz, roofW * 1.03, 0.1, roofD * 1.03, {
         ...upperColors,
-        top: '#1E293B',
+        top: '#57534E',
       }),
     );
   }
@@ -309,9 +309,9 @@ export function CadMassingViewport({ project }) {
   }, [project, showSetbacks, yaw, pitch, preset]);
 
   return (
-    <div className="rounded-md cad-grid-subtle border border-[#1E293B] p-3 flex flex-col gap-2">
+    <div className="rounded-lg cad-grid-subtle border border-[#E7E5E4] p-3 flex flex-col gap-2 shadow-xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 p-0.5 rounded bg-dark-surface-container border border-[#1E293B]">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-[#FFFFFF] border border-[#E7E5E4]">
           {[
             { id: 'iso', label: '3D Iso' },
             { id: 'plan', label: 'Plan' },
@@ -323,8 +323,8 @@ export function CadMassingViewport({ project }) {
               onClick={() => handlePreset(item.id)}
               className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
                 preset === item.id
-                  ? 'bg-dark-primary-container text-dark-on-primary-container border border-[#06B6D4]/60'
-                  : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
+                  ? 'bg-[#C2410C] text-white'
+                  : 'text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
               {item.label}
@@ -335,10 +335,10 @@ export function CadMassingViewport({ project }) {
         <button
           type="button"
           onClick={() => setShowSetbacks((prev) => !prev)}
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
             showSetbacks
-              ? 'bg-dark-primary-container/60 border-[#06B6D4]/60 text-dark-on-primary-container'
-              : 'bg-dark-surface-container border-[#1E293B] text-dark-on-surface-variant hover:text-[#F1F5F9]'
+              ? 'bg-[#FFF7ED] border-[#C2410C] text-[#9A3412]'
+              : 'bg-[#FFFFFF] border-[#E7E5E4] text-[#57534E] hover:text-[#1C1917]'
           }`}
         >
           <span>Setbacks</span>
@@ -362,22 +362,22 @@ export function CadMassingViewport({ project }) {
               points={face.svgPoints}
               fill={face.fill}
               stroke={face.stroke}
-              strokeWidth={face.strokeWidth ?? 1.2}
+              strokeWidth={face.strokeWidth ?? 1.1}
               strokeDasharray={face.dashed ? '4 3' : undefined}
               strokeLinejoin="round"
             />
           ))}
         </svg>
-        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-dark-on-surface-variant/80">
+        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-[#57534E]">
           Drag to orbit · {Math.round(((yaw % 360) + 360) % 360)}°
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[12px] text-[#F1F5F9] tabular-nums">
+      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E7E5E4]">
+        <span className="font-mono text-[12px] text-[#1C1917] tabular-nums">
           {project.plotSize} · {project.totalSqFt.toLocaleString()} Sq.Ft
         </span>
-        <span className="font-mono text-[12px] text-[#06B6D4] whitespace-nowrap">
+        <span className="font-mono text-[12px] text-[#C2410C] font-medium whitespace-nowrap">
           {project.floors} · {project.roofStyle}
         </span>
       </div>

@@ -1,40 +1,21 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-deep-slate: #0F172A;
-  --color-slate-border: #1E293B;
-  --color-electric-cyan: #06B6D4;
-  --color-on-electric-cyan: #001F26;
-  --color-success: #10B981;
-  --color-on-success: #002418;
-  --color-warning: #F59E0B;
-  --color-on-warning: #271700;
-  --color-error: #EF4444;
-  --color-on-error: #1C1C1C;
-  --color-dark-primary: #06B6D4;
-  --color-dark-on-primary: #001F26;
-  --color-dark-primary-container: #004E5C;
-  --color-dark-on-primary-container: #ACEDFF;
-  --color-dark-secondary: #A1CEDB;
-  --color-dark-on-secondary: #003640;
-  --color-dark-secondary-container: #1E4D58;
-  --color-dark-on-secondary-container: #D8F6FF;
-  --color-dark-background: #0F172A;
-  --color-dark-on-background: #F1F5F9;
-  --color-dark-surface: #0F172A;
-  --color-dark-surface-dim: #090F1D;
-  --color-dark-surface-container-lowest: #080D1A;
-  --color-dark-surface-container-low: #131C31;
-  --color-dark-surface-container: #172138;
-  --color-dark-surface-container-high: #1E293B;
-  --color-dark-surface-container-highest: #283548;
-  --color-dark-on-surface: #F1F5F9;
-  --color-dark-on-surface-variant: #94A3B8;
-  --color-dark-outline: #475569;
-  --color-dark-outline-variant: #1E293B;
-  --color-dark-inverse-surface: #F1F5F9;
-  --color-dark-inverse-on-surface: #0F172A;
+  --color-alabaster: #FAF9F6;
+  --color-stone: #F3F1EC;
+  --color-surface: #FFFFFF;
+  --color-warm-border: #E7E5E4;
+  --color-charcoal: #1C1917;
+  --color-warm-slate: #57534E;
+  --color-terracotta: #C2410C;
+  --color-terracotta-hover: #9A3412;
+  --color-terracotta-soft: #FFF7ED;
+  --color-daylight: #EFECE6;
+  --color-drafting-paper: #FFFDF9;
+
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-error: #DC2626;
 
   --font-display: "Wix Madefor Display", sans-serif;
   --font-headline: "Wix Madefor Display", sans-serif;
@@ -45,22 +26,19 @@
 }
 
 .cad-grid-bg {
-  background-color: #080D1A;
+  background-color: #FAF9F6;
   background-image:
-    linear-gradient(to right, rgba(30, 41, 59, 0.55) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.55) 1px, transparent 1px),
-    linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
-  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    radial-gradient(#D6D3D1 1px, transparent 1px),
+    linear-gradient(to right, rgba(231, 229, 228, 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(231, 229, 228, 0.7) 1px, transparent 1px);
+  background-size: 24px 24px, 120px 120px, 120px 120px;
   background-position: center center;
 }
 
 .cad-grid-subtle {
-  background-color: #080D1A;
-  background-image:
-    linear-gradient(to right, rgba(30, 41, 59, 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 41, 59, 0.45) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-color: #FAF9F6;
+  background-image: radial-gradient(#E7E5E4 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
 }
 
 .studio-scroll::-webkit-scrollbar {
@@ -73,12 +51,12 @@
 }
 
 .studio-scroll::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #D6D3D1;
   border-radius: 9999px;
 }
 
 .studio-scroll::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #A8A29E;
 }
 
 input[type="number"]::-webkit-inner-spin-button,

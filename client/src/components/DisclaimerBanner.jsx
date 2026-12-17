@@ -4,11 +4,11 @@ export function DisclaimerBanner({ compact = false }) {
   return (
     <div
       role="note"
-      className={`inline-flex items-center gap-2 rounded border border-[#1E293B] bg-[#0F172A]/90 text-dark-on-surface-variant font-mono ${
+      className={`inline-flex items-center gap-2 rounded-md border border-[#E7E5E4] bg-[#FFFFFF]/95 text-[#57534E] font-mono shadow-xs ${
         compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[12px]'
       }`}
     >
-      <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
+      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
       <span>Visualisation only. Not for construction or approval.</span>
     </div>
   );

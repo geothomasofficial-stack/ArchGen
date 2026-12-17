@@ -405,9 +405,9 @@ export default function StudioPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#0F172A] text-[#F1F5F9] font-body antialiased">
+      <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
         <CadNavbar projectName="Loading Studio..." roleLabel={user?.role} />
-        <div className="flex-1 flex items-center justify-center font-mono text-[13px] text-dark-on-surface-variant">
+        <div className="flex-1 flex items-center justify-center font-mono text-[13px] text-[#57534E]">
           Loading blueprint from database...
         </div>
       </div>
@@ -416,20 +416,20 @@ export default function StudioPage() {
 
   if (loadError || !projectMeta || !layout) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#0F172A] text-[#F1F5F9] font-body antialiased">
+      <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
         <CadNavbar projectName="ArchGen 3D Studio" roleLabel={user?.role} />
         <div className="flex-1 flex items-center justify-center p-6 cad-grid-bg">
-          <div className="max-w-md w-full rounded-md bg-dark-surface-container-low border border-[#1E293B] p-6 flex flex-col items-center text-center gap-4">
-            <Wand2 className="w-8 h-8 text-[#06B6D4]" aria-hidden="true" />
-            <h2 className="font-headline text-[20px] font-semibold text-[#F1F5F9]">
+          <div className="max-w-md w-full rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] p-6 shadow-sm flex flex-col items-center text-center gap-4">
+            <Wand2 className="w-8 h-8 text-[#C2410C]" aria-hidden="true" />
+            <h2 className="font-headline text-[20px] font-semibold text-[#1C1917]">
               {loadError ? 'Unable to Open Project' : 'No Floor Plans Yet'}
             </h2>
-            <p className="font-body text-[13px] text-dark-on-surface-variant">
+            <p className="font-body text-[13px] text-[#57534E]">
               {loadError || 'Answer a few simple plot and room questions in the Wizard to generate your first 2D & 3D house plan.'}
             </p>
             <Link
               to="/wizard"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] font-label text-[13px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#C2410C] text-white font-label text-[13px] font-medium hover:bg-[#9A3412] transition-colors shadow-xs"
             >
               <Wand2 className="w-4 h-4" aria-hidden="true" />
               <span>Open House Wizard</span>
@@ -441,7 +441,7 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#0F172A] text-[#F1F5F9] lg:overflow-hidden font-body antialiased">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] lg:overflow-hidden font-body antialiased">
       <CadNavbar
         projectName={projectMeta.title}
         roleLabel={user?.role}
@@ -450,16 +450,16 @@ export default function StudioPage() {
       />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr_300px] min-h-0">
-        {/* LEFT SIDEBAR: ROOMS LIST */}
-        <aside className="bg-dark-surface-container-low border-b lg:border-b-0 lg:border-r border-[#1E293B] flex flex-col min-h-0">
-          <div className="px-4 py-3 border-b border-[#1E293B] flex items-center justify-between gap-2">
+        {/* LEFT SIDEBAR: WARM STONE ROOM SCHEDULE */}
+        <aside className="bg-[#F3F1EC] border-b lg:border-b-0 lg:border-r border-[#E7E5E4] flex flex-col min-h-0">
+          <div className="px-4 py-3 border-b border-[#E7E5E4] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <LayoutGrid className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />
-              <h2 className="font-headline text-[18px] leading-6 font-semibold text-[#F1F5F9]">
+              <LayoutGrid className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
+              <h2 className="font-headline text-[18px] leading-6 font-semibold text-[#1C1917]">
                 Rooms
               </h2>
             </div>
-            <span className="font-mono text-[12px] text-dark-on-surface-variant tabular-nums">
+            <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
               {(layout.totalSqFt ?? 0).toLocaleString()} Sq.Ft
             </span>
           </div>
@@ -472,23 +472,25 @@ export default function StudioPage() {
                   key={room.id}
                   type="button"
                   onClick={() => setSelectedRoomId(room.id)}
-                  className={`w-full text-left rounded-md bg-dark-surface-container border px-3 py-2 flex flex-col gap-1 transition-colors cursor-pointer ${
-                    isSelected ? 'border-[#06B6D4]' : 'border-[#1E293B] hover:border-[#06B6D4]'
+                  className={`w-full text-left rounded-lg border px-3 py-2.5 flex flex-col gap-1 transition-colors cursor-pointer shadow-2xs ${
+                    isSelected
+                      ? 'bg-[#FFF7ED] border-[#C2410C]'
+                      : 'bg-[#FFFFFF] border-[#E7E5E4] hover:border-[#C2410C]/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
+                    <span className="font-title text-[14px] font-semibold text-[#1C1917]">
                       {room.name}
                     </span>
                     <span
-                      className={`font-mono text-[12px] tabular-nums ${
-                        isSelected ? 'text-[#06B6D4]' : 'text-dark-on-surface-variant'
+                      className={`font-mono text-[12px] font-medium tabular-nums ${
+                        isSelected ? 'text-[#C2410C]' : 'text-[#57534E]'
                       }`}
                     >
                       {room.sqft} Sq.Ft
                     </span>
                   </div>
-                  <span className="font-mono text-[12px] text-dark-on-surface-variant tabular-nums">
+                  <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
                     {room.w}&apos; × {room.d}&apos; · Floor {room.floor}
                   </span>
                 </button>
@@ -496,23 +498,27 @@ export default function StudioPage() {
             })}
           </div>
 
-          <div className="px-4 py-3 border-t border-[#1E293B] flex items-center justify-between">
-            <span className="font-label text-[11px] font-medium text-dark-on-surface-variant">
+          <div className="px-4 py-3 border-t border-[#E7E5E4] bg-[#F3F1EC] flex items-center justify-between">
+            <span className="font-label text-[11px] font-medium text-[#57534E]">
               Selected Zone
             </span>
-            <span className="font-mono text-[12px] text-[#06B6D4] truncate max-w-35">
+            <span className="font-mono text-[12px] text-[#C2410C] font-medium truncate max-w-35">
               {selectedRoom?.name ?? ''}
             </span>
           </div>
         </aside>
 
         {/* CENTER: INTERACTIVE 2D / 3D VIEWPORT */}
-        <section className="relative cad-grid-bg flex flex-col items-center justify-center overflow-hidden min-h-130">
-          {/* Floating Top-Center Mode Switcher Pill */}
+        <section
+          className={`relative flex flex-col items-center justify-center overflow-hidden min-h-130 ${
+            viewportMode === 'blueprint' ? 'cad-grid-bg' : 'bg-[#EFECE6]'
+          }`}
+        >
+          {/* Floating White Top-Center Mode Switcher Pill */}
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 max-w-[95%] overflow-x-auto">
             <nav
               aria-label="Viewport mode"
-              className="inline-flex items-center gap-1 rounded-full bg-dark-surface-container border border-[#1E293B] p-1"
+              className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF]/95 border border-[#E7E5E4] p-1 shadow-[0_4px_16px_rgba(28,25,23,0.08)]"
             >
               {VIEWPORT_MODES.map((modeItem) => {
                 const active = viewportMode === modeItem.id;
@@ -529,10 +535,10 @@ export default function StudioPage() {
                       }
                       setViewportMode(modeItem.id);
                     }}
-                    className={`whitespace-nowrap px-3 py-1 rounded-full font-label text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`whitespace-nowrap px-3.5 py-1 rounded-full font-label text-[12px] font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#06B6D4] text-[#001F26]'
-                        : 'text-dark-on-surface-variant hover:text-[#F1F5F9]'
+                        ? 'bg-[#C2410C] text-white shadow-xs'
+                        : 'text-[#57534E] hover:text-[#1C1917]'
                     }`}
                   >
                     {modeItem.label}
@@ -573,10 +579,10 @@ export default function StudioPage() {
           {toast && (
             <div
               role="status"
-              className={`absolute bottom-20 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full border font-body text-[12px] max-w-[90%] text-center ${
+              className={`absolute bottom-20 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full border font-body text-[12px] max-w-[90%] text-center shadow-md ${
                 toast.isError
-                  ? 'bg-error/15 border-error text-red-300'
-                  : 'bg-dark-primary-container border-[#06B6D4] text-dark-on-primary-container'
+                  ? 'bg-red-50 border-red-200 text-red-700'
+                  : 'bg-[#FFFFFF] border-[#C2410C]/40 text-[#1C1917]'
               }`}
             >
               {toast.text}
@@ -588,12 +594,12 @@ export default function StudioPage() {
             <div
               role="region"
               aria-label="AI architectural suggestion"
-              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-2rem)] max-w-xl rounded-md bg-dark-surface-container-low/95 border border-[#06B6D4] p-3.5 shadow-lg flex flex-col gap-2.5"
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-2rem)] max-w-xl rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] p-4 shadow-[0_12px_32px_rgba(28,25,23,0.12)] flex flex-col gap-2.5"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
-                  <span className="font-mono text-[11px] text-[#06B6D4]">
+                  <Sparkles className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
+                  <span className="font-mono text-[11px] text-[#C2410C] font-medium">
                     AI ARCHITECT ASSISTANT ·{' '}
                     {aiSuggestion.source === 'gemini' ? 'GEMINI 2.5' : 'PRESET ENGINE'}
                   </span>
@@ -602,47 +608,47 @@ export default function StudioPage() {
                   type="button"
                   aria-label="Dismiss AI suggestion"
                   onClick={() => setAiSuggestion(null)}
-                  className="text-dark-on-surface-variant hover:text-[#F1F5F9] cursor-pointer"
+                  className="text-[#57534E] hover:text-[#1C1917] cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <p className="font-body text-[12px] leading-5 text-[#F1F5F9]">
+              <p className="font-body text-[13px] leading-5 text-[#1C1917]">
                 {aiSuggestion.explanation}
               </p>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#1E293B]">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-dark-on-surface-variant">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E7E5E4]">
+                <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-[#57534E]">
                   <span className="inline-flex items-center gap-1">
                     <span
-                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      className="w-3.5 h-3.5 rounded-full border border-[#E7E5E4]"
                       style={{ backgroundColor: aiSuggestion.ext_wall_color }}
                     />
                     Ext
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span
-                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      className="w-3.5 h-3.5 rounded-full border border-[#E7E5E4]"
                       style={{ backgroundColor: aiSuggestion.int_wall_color }}
                     />
                     Int
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span
-                      className="w-3 h-3 rounded-full border border-[#1E293B]"
+                      className="w-3.5 h-3.5 rounded-full border border-[#E7E5E4]"
                       style={{ backgroundColor: aiSuggestion.roof_color }}
                     />
                     Roof
                   </span>
-                  <span className="uppercase text-[#06B6D4]">{aiSuggestion.floor_texture}</span>
+                  <span className="uppercase text-[#C2410C] font-medium">{aiSuggestion.floor_texture}</span>
                 </div>
 
                 <button
                   type="button"
                   disabled={applyingAiStyle}
                   onClick={handleApplySuggestedColors}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#06B6D4] text-[#001F26] font-label text-[12px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#C2410C] text-white font-label text-[12px] font-medium hover:bg-[#9A3412] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <Palette className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{applyingAiStyle ? 'Applying...' : 'Apply Suggested Colors'}</span>
@@ -651,26 +657,26 @@ export default function StudioPage() {
             </div>
           )}
 
-          {/* Optional AI Assistant Bar */}
+          {/* Sleek Floating White AI Tweak Bar */}
           <form
             onSubmit={handleAiAssistant}
             className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-full max-w-xl px-4"
           >
-            <div className="flex items-center gap-2 rounded-full bg-dark-surface-container border border-[#1E293B] focus-within:border-[#06B6D4] px-4 py-1.5">
-              <Sparkles className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-full bg-[#FFFFFF] border border-[#E7E5E4] focus-within:border-[#C2410C] px-4 py-1.5 shadow-[0_8px_24px_rgba(28,25,23,0.08)]">
+              <Sparkles className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
               <input
                 type="text"
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
                 placeholder="Ask AI to explain layout or suggest a color palette..."
                 aria-label="Optional AI design assistant"
-                className="flex-1 bg-transparent border-0 p-1 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant focus:ring-0 focus:outline-none"
+                className="flex-1 bg-transparent border-0 p-1 font-body text-[13px] text-[#1C1917] placeholder-[#57534E]/75 focus:ring-0 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={aiLoading}
                 aria-label="Ask AI assistant"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#C2410C] text-white hover:bg-[#9A3412] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
               >
                 <ArrowUp className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -678,12 +684,12 @@ export default function StudioPage() {
           </form>
         </section>
 
-        {/* RIGHT SIDEBAR: LIVE MATERIAL & COLOR CUSTOMIZER */}
-        <aside className="bg-dark-surface-container-low border-t lg:border-t-0 lg:border-l border-[#1E293B] flex flex-col justify-between min-h-0">
+        {/* RIGHT SIDEBAR: WARM STONE MATERIAL & COLOR CUSTOMIZER */}
+        <aside className="bg-[#F3F1EC] border-t lg:border-t-0 lg:border-l border-[#E7E5E4] flex flex-col justify-between min-h-0">
           <div className="flex flex-col min-h-0 overflow-y-auto studio-scroll">
-            <div className="px-4 py-3 border-b border-[#1E293B] flex items-center gap-2">
-              <Palette className="w-4 h-4 text-[#06B6D4]" aria-hidden="true" />
-              <h2 className="font-headline text-[18px] leading-6 font-semibold text-[#F1F5F9]">
+            <div className="px-4 py-3 border-b border-[#E7E5E4] flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
+              <h2 className="font-headline text-[18px] leading-6 font-semibold text-[#1C1917]">
                 Material &amp; Color
               </h2>
             </div>
@@ -692,10 +698,10 @@ export default function StudioPage() {
               {/* Exterior Walls */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
+                  <span className="font-title text-[14px] font-semibold text-[#1C1917]">
                     Exterior Walls
                   </span>
-                  <span className="font-mono text-[12px] text-dark-on-surface-variant">
+                  <span className="font-mono text-[12px] text-[#57534E]">
                     {exteriorColor.name}
                   </span>
                 </div>
@@ -712,10 +718,10 @@ export default function StudioPage() {
                           persistStyling({ ext_wall_color: sw.hex });
                         }}
                         style={{ backgroundColor: sw.hex }}
-                        className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
+                        className={`w-8 h-8 rounded-full transition-all cursor-pointer shadow-2xs ${
                           active
-                            ? 'border-2 border-[#06B6D4]'
-                            : 'border border-[#1E293B] hover:border-[#06B6D4]'
+                            ? 'ring-2 ring-[#C2410C] ring-offset-2 ring-offset-[#F3F1EC] border border-[#C2410C]'
+                            : 'border border-[#D6D3D1] hover:border-[#C2410C]'
                         }`}
                       />
                     );
@@ -726,10 +732,10 @@ export default function StudioPage() {
               {/* Interior Walls */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
+                  <span className="font-title text-[14px] font-semibold text-[#1C1917]">
                     Interior Walls
                   </span>
-                  <span className="font-mono text-[12px] text-dark-on-surface-variant">
+                  <span className="font-mono text-[12px] text-[#57534E]">
                     {interiorColor.name}
                   </span>
                 </div>
@@ -746,10 +752,10 @@ export default function StudioPage() {
                           persistStyling({ int_wall_color: sw.hex });
                         }}
                         style={{ backgroundColor: sw.hex }}
-                        className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
+                        className={`w-8 h-8 rounded-full transition-all cursor-pointer shadow-2xs ${
                           active
-                            ? 'border-2 border-[#06B6D4]'
-                            : 'border border-[#1E293B] hover:border-[#06B6D4]'
+                            ? 'ring-2 ring-[#C2410C] ring-offset-2 ring-offset-[#F3F1EC] border border-[#C2410C]'
+                            : 'border border-[#D6D3D1] hover:border-[#C2410C]'
                         }`}
                       />
                     );
@@ -760,10 +766,10 @@ export default function StudioPage() {
               {/* Roof Color */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
+                  <span className="font-title text-[14px] font-semibold text-[#1C1917]">
                     Roof Color
                   </span>
-                  <span className="font-mono text-[12px] text-dark-on-surface-variant">
+                  <span className="font-mono text-[12px] text-[#57534E]">
                     {roofColor.name}
                   </span>
                 </div>
@@ -780,10 +786,10 @@ export default function StudioPage() {
                           persistStyling({ roof_color: sw.hex });
                         }}
                         style={{ backgroundColor: sw.hex }}
-                        className={`w-8 h-8 rounded-full transition-colors cursor-pointer ${
+                        className={`w-8 h-8 rounded-full transition-all cursor-pointer shadow-2xs ${
                           active
-                            ? 'border-2 border-[#06B6D4]'
-                            : 'border border-[#1E293B] hover:border-[#06B6D4]'
+                            ? 'ring-2 ring-[#C2410C] ring-offset-2 ring-offset-[#F3F1EC] border border-[#C2410C]'
+                            : 'border border-[#D6D3D1] hover:border-[#C2410C]'
                         }`}
                       />
                     );
@@ -793,7 +799,7 @@ export default function StudioPage() {
 
               {/* Floor Texture */}
               <div className="flex flex-col gap-2">
-                <span className="font-title text-[14px] font-semibold text-[#F1F5F9]">
+                <span className="font-title text-[14px] font-semibold text-[#1C1917]">
                   Floor Texture
                 </span>
                 <div className="flex flex-col gap-2">
@@ -803,17 +809,17 @@ export default function StudioPage() {
                       tex.id === 'wood'
                         ? {
                             background:
-                              'repeating-linear-gradient(0deg, #5C3D28, #5C3D28 4px, #3E2718 4px, #3E2718 5px)',
+                              'repeating-linear-gradient(0deg, #9C724E, #9C724E 4px, #7C5839 4px, #7C5839 5px)',
                           }
                         : tex.id === 'tile'
                           ? {
                               background:
-                                'linear-gradient(135deg, #CBD5E1 25%, #94A3B8 25%, #94A3B8 50%, #CBD5E1 50%, #CBD5E1 75%, #94A3B8 75%)',
+                                'linear-gradient(135deg, #F3F1EC 25%, #E7E5E4 25%, #E7E5E4 50%, #F3F1EC 50%, #F3F1EC 75%, #E7E5E4 75%)',
                               backgroundSize: '16px 16px',
                             }
                           : {
                               background:
-                                'radial-gradient(#64748B 1px, transparent 1px), #334155',
+                                'radial-gradient(#57534E 1px, transparent 1px), #A8A29E',
                               backgroundSize: '6px 6px',
                             };
                     return (
@@ -824,28 +830,30 @@ export default function StudioPage() {
                           setFloorTexture(tex.id);
                           persistStyling({ floor_texture: tex.id });
                         }}
-                        className={`rounded-md bg-dark-surface-container border p-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                          active ? 'border-[#06B6D4]' : 'border-[#1E293B] hover:border-[#06B6D4]'
+                        className={`rounded-lg border p-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer shadow-2xs ${
+                          active
+                            ? 'bg-[#FFF7ED] border-[#C2410C]'
+                            : 'bg-[#FFFFFF] border-[#E7E5E4] hover:border-[#C2410C]/60'
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <div
-                            className="w-10 h-10 rounded-sm border border-[#1E293B] shrink-0"
+                            className="w-10 h-10 rounded-md border border-[#E7E5E4] shrink-0"
                             style={swatchStyle}
                           />
                           <div className="flex flex-col">
-                            <span className="font-title text-[13px] font-semibold text-[#F1F5F9]">
+                            <span className="font-title text-[13px] font-semibold text-[#1C1917]">
                               {tex.name}
                             </span>
-                            <span className="font-body text-[12px] text-dark-on-surface-variant">
+                            <span className="font-body text-[12px] text-[#57534E]">
                               {tex.subtitle}
                             </span>
                           </div>
                         </div>
                         {active ? (
-                          <CheckCircle2 className="w-4 h-4 text-[#06B6D4] shrink-0" aria-hidden="true" />
+                          <CheckCircle2 className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
                         ) : (
-                          <Circle className="w-4 h-4 text-dark-on-surface-variant shrink-0" aria-hidden="true" />
+                          <Circle className="w-4 h-4 text-[#A8A29E] shrink-0" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -855,18 +863,18 @@ export default function StudioPage() {
 
               {/* Selected Room Inspector & 2D Editor */}
               {selectedRoom && (
-                <div className="rounded-md bg-dark-surface-container-lowest border border-[#1E293B] p-3 flex flex-col gap-2.5">
+                <div className="rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-3 flex flex-col gap-2.5 shadow-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                    <span className="font-mono text-[11px] text-[#C2410C] font-medium">
                       ROOM EDITOR · FLOOR {selectedRoom.floor}
                     </span>
-                    <span className="font-mono text-[11px] text-dark-on-surface-variant tabular-nums">
+                    <span className="font-mono text-[11px] text-[#57534E] tabular-nums">
                       {selectedRoom.sqft} Sq.Ft
                     </span>
                   </div>
 
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-[11px] text-dark-on-surface-variant">
+                    <span className="font-label text-[11px] text-[#57534E]">
                       Room Label
                     </span>
                     <input
@@ -874,13 +882,13 @@ export default function StudioPage() {
                       aria-label="Room label"
                       value={selectedRoom.name}
                       onChange={(e) => updateSelectedRoom({ name: e.target.value })}
-                      className="rounded bg-dark-surface-container border border-[#1E293B] px-2.5 py-1.5 font-body text-[12px] text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+                      className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2.5 py-1.5 font-body text-[12px] text-[#1C1917] focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:outline-none"
                     />
                   </label>
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      <span className="font-label text-[11px] text-[#57534E]">
                         Width (ft)
                       </span>
                       <input
@@ -890,11 +898,11 @@ export default function StudioPage() {
                         step={0.5}
                         value={selectedRoom.w}
                         onChange={(e) => updateSelectedRoom({ w: e.target.value })}
-                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                        className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2 py-1 font-mono text-[12px] text-[#1C1917] tabular-nums focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:outline-none"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      <span className="font-label text-[11px] text-[#57534E]">
                         Depth (ft)
                       </span>
                       <input
@@ -904,11 +912,11 @@ export default function StudioPage() {
                         step={0.5}
                         value={selectedRoom.d}
                         onChange={(e) => updateSelectedRoom({ d: e.target.value })}
-                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                        className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2 py-1 font-mono text-[12px] text-[#1C1917] tabular-nums focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:outline-none"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      <span className="font-label text-[11px] text-[#57534E]">
                         Offset X (ft)
                       </span>
                       <input
@@ -918,11 +926,11 @@ export default function StudioPage() {
                         step={0.5}
                         value={selectedRoom.x}
                         onChange={(e) => updateSelectedRoom({ x: e.target.value })}
-                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                        className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2 py-1 font-mono text-[12px] text-[#1C1917] tabular-nums focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:outline-none"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] text-dark-on-surface-variant">
+                      <span className="font-label text-[11px] text-[#57534E]">
                         Offset Y (ft)
                       </span>
                       <input
@@ -932,7 +940,7 @@ export default function StudioPage() {
                         step={0.5}
                         value={selectedRoom.y}
                         onChange={(e) => updateSelectedRoom({ y: e.target.value })}
-                        className="rounded bg-dark-surface-container border border-[#1E293B] px-2 py-1 font-mono text-[12px] text-[#F1F5F9] tabular-nums focus:border-[#06B6D4] focus:outline-none"
+                        className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2 py-1 font-mono text-[12px] text-[#1C1917] tabular-nums focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:outline-none"
                       />
                     </label>
                   </div>
@@ -941,7 +949,7 @@ export default function StudioPage() {
                     type="button"
                     disabled={savingLayout}
                     onClick={handleSaveBlueprintLayout}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary-container border border-[#06B6D4] text-dark-on-primary-container font-label text-[12px] font-medium hover:bg-[#06B6D4] hover:text-[#001F26] disabled:opacity-60 transition-colors cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#FFF7ED] border border-[#C2410C] text-[#9A3412] font-label text-[12px] font-medium hover:bg-[#C2410C] hover:text-white disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{savingLayout ? 'Saving Layout...' : 'Save Room Layout'}</span>
@@ -951,22 +959,22 @@ export default function StudioPage() {
 
               {/* Architect Feasibility Review Feedback */}
               {reviews.length > 0 && (
-                <div className="rounded-md bg-dark-surface-container border border-[#06B6D4]/50 p-3 flex flex-col gap-1.5">
+                <div className="rounded-lg bg-[#FFFFFF] border border-emerald-200 p-3 flex flex-col gap-1.5 shadow-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                    <span className="font-mono text-[11px] text-emerald-700 font-medium">
                       ARCHITECT REVIEW
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#06B6D4]">
-                      <Star className="w-3.5 h-3.5" fill="#06B6D4" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#C2410C] font-medium">
+                      <Star className="w-3.5 h-3.5" fill="#C2410C" aria-hidden="true" />
                       {reviews[0].rating} / 5
                     </span>
                   </div>
                   {reviews[0].architect_name && (
-                    <span className="font-label text-[11px] text-dark-on-surface-variant">
+                    <span className="font-label text-[11px] text-[#57534E]">
                       By {reviews[0].architect_name}
                     </span>
                   )}
-                  <p className="font-body text-[12px] text-[#F1F5F9]">
+                  <p className="font-body text-[12px] text-[#1C1917]">
                     {reviews[0].comments || 'Reviewed by architect.'}
                   </p>
                 </div>
@@ -974,11 +982,11 @@ export default function StudioPage() {
             </div>
           </div>
 
-          <div className="p-4 border-t border-[#1E293B] bg-dark-surface-container-low shrink-0">
+          <div className="p-4 border-t border-[#E7E5E4] bg-[#F3F1EC] shrink-0">
             <button
               type="button"
               onClick={() => setShowSubmitModal(true)}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-[#06B6D4] text-[#001F26] font-label text-[14px] font-medium hover:bg-dark-primary-container hover:text-dark-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#C2410C] text-white font-label text-[14px] font-medium hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] transition-colors shadow-xs cursor-pointer"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
               <span>
@@ -994,18 +1002,18 @@ export default function StudioPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="submit-modal-title"
-          className="fixed inset-0 z-50 bg-dark-surface-container-lowest/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1C1917]/35 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <form
             onSubmit={handleConfirmSubmit}
-            className="w-full max-w-md rounded-md bg-dark-surface-container-low border border-[#1E293B] p-5 flex flex-col gap-4"
+            className="w-full max-w-md rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] p-5 shadow-xl flex flex-col gap-4"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 id="submit-modal-title" className="font-headline text-[18px] font-semibold text-[#F1F5F9]">
+                <h3 id="submit-modal-title" className="font-headline text-[18px] font-semibold text-[#1C1917]">
                   Submit Plan to Architect
                 </h3>
-                <p className="font-body text-[12px] text-dark-on-surface-variant mt-1">
+                <p className="font-body text-[12px] text-[#57534E] mt-1">
                   Send your structured rooms, openings, and material choices for feasibility review.
                 </p>
               </div>
@@ -1013,14 +1021,14 @@ export default function StudioPage() {
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setShowSubmitModal(false)}
-                className="w-8 h-8 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:text-[#06B6D4] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-md bg-[#FAF9F6] border border-[#E7E5E4] text-[#57534E] hover:text-[#C2410C] hover:border-[#C2410C] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-dark-on-surface-variant">
+              <span className="font-label text-[12px] font-medium text-[#57534E]">
                 Note for Reviewing Architect (Optional)
               </span>
               <textarea
@@ -1028,7 +1036,7 @@ export default function StudioPage() {
                 value={architectNote}
                 onChange={(e) => setArchitectNote(e.target.value)}
                 placeholder="Any specific ventilation or stair clearance questions..."
-                className="w-full rounded bg-dark-surface-container-lowest border border-[#1E293B] p-3 font-body text-[13px] text-[#F1F5F9] placeholder-dark-on-surface-variant/60 focus:border-[#06B6D4] focus:ring-1 focus:ring-[#06B6D4] focus:outline-none"
+                className="w-full rounded-md bg-[#FAF9F6] border border-[#E7E5E4] p-3 font-body text-[13px] text-[#1C1917] placeholder-[#57534E]/60 focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none"
               />
             </label>
 
@@ -1036,14 +1044,14 @@ export default function StudioPage() {
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="px-4 py-2 rounded bg-dark-surface-container border border-[#1E293B] text-dark-on-surface-variant hover:text-[#F1F5F9] font-label text-[13px] cursor-pointer"
+                className="px-4 py-2 rounded-md bg-[#FFFFFF] border border-[#E7E5E4] text-[#57534E] hover:text-[#1C1917] font-label text-[13px] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submittingReview}
-                className="px-4 py-2 rounded bg-[#06B6D4] text-[#001F26] hover:bg-dark-primary-container hover:text-dark-on-primary-container font-label text-[13px] font-medium disabled:opacity-60 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-[#C2410C] text-white hover:bg-[#9A3412] font-label text-[13px] font-medium disabled:opacity-60 shadow-xs cursor-pointer"
               >
                 {submittingReview ? 'Submitting...' : 'Confirm Submission'}
               </button>
