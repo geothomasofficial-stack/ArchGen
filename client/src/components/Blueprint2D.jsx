@@ -132,7 +132,7 @@ export function Blueprint2D({
 
   if (!layout || !layout.plotWidth || !layout.plotLength) {
     return (
-      <div className="w-full h-full flex items-center justify-center p-6 font-mono text-[13px] text-[#57534E]">
+      <div className="w-full h-full flex items-center justify-center p-6 font-mono text-[13px] text-warm-slate">
         No blueprint layout loaded yet.
       </div>
     );
@@ -187,14 +187,14 @@ export function Blueprint2D({
       {/* Top Controls: Floor Switcher + Total Sq.Ft Pill */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-3 z-10">
         {hasSecondFloor && (
-          <div className="inline-flex items-center gap-1 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-1 shadow-xs">
+          <div className="inline-flex items-center gap-1 rounded-lg bg-surface border border-warm-border p-1 shadow-xs">
             <button
               type="button"
               onClick={() => setActiveFloor(1)}
               className={`px-3 py-1 rounded-md font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 currentFloor === 1
-                  ? 'bg-[#C2410C] text-white'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
+                  ? 'bg-terracotta text-white'
+                  : 'text-warm-slate hover:text-charcoal'
               }`}
             >
               Floor 1 (Ground)
@@ -204,8 +204,8 @@ export function Blueprint2D({
               onClick={() => setActiveFloor(2)}
               className={`px-3 py-1 rounded-md font-label text-[12px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 currentFloor === 2
-                  ? 'bg-[#C2410C] text-white'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
+                  ? 'bg-terracotta text-white'
+                  : 'text-warm-slate hover:text-charcoal'
               }`}
             >
               Floor 2 (G+1)
@@ -213,10 +213,10 @@ export function Blueprint2D({
           </div>
         )}
 
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] font-mono text-[12px] text-[#C2410C] shadow-xs tabular-nums">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-surface border border-warm-border font-mono text-[12px] text-terracotta shadow-xs tabular-nums">
           <span className="font-semibold">TOTAL: {(layout.totalSqFt ?? 0).toLocaleString()} Sq.Ft</span>
           <span className="text-[#D6D3D1]">·</span>
-          <span className="text-[#57534E]">{layout.rooms?.length ?? 0} Zones</span>
+          <span className="text-warm-slate">{layout.rooms?.length ?? 0} Zones</span>
         </div>
       </div>
 
@@ -224,7 +224,7 @@ export function Blueprint2D({
         style={{ transform: `scale(${zoom / 100})` }}
         className="transition-transform duration-150 w-full max-w-2xl flex items-center justify-center"
       >
-        <div className="w-full rounded-xl bg-[#FFFDF9] border border-[#E7E5E4] shadow-[0_10px_30px_rgba(28,25,23,0.06)] p-2">
+        <div className="w-full rounded-xl bg-drafting-paper border border-warm-border shadow-[0_10px_30px_rgba(28,25,23,0.06)] p-2">
           <svg
             viewBox={`0 0 ${vw} ${vh}`}
             className="w-full h-auto select-none"

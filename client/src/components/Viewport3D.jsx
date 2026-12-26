@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildResidenceModel } from '../three/buildResidenceModel';
+import {
+  computeSunLightParams,
+  createApartmentEnvironmentScene,
+} from '../three/sunLighting';
 import {
   clampWalkPosition,
   computeWalkBounds,
@@ -24,6 +27,7 @@ export function Viewport3D({
   interiorHex,
   roofHex,
   floorTexture,
+  sunTime = 50,
   onSelectRoom,
 }) {
   const mountRef = useRef(null);
@@ -42,6 +46,8 @@ export function Viewport3D({
   });
   const modeRef = useRef(mode);
   const onSelectRoomRef = useRef(onSelectRoom);
+  const keyLightRef = useRef(null);
+  const hemiLightRef = useRef(null);
   const interiorLightRef = useRef(null);
   const upperLightRef = useRef(null);
   const styleRef = useRef({
@@ -51,6 +57,7 @@ export function Viewport3D({
     floorTexture,
     selectedRoomId,
     mode,
+    sunTime,
   });
 
   useEffect(() => {
@@ -61,8 +68,9 @@ export function Viewport3D({
       floorTexture,
       selectedRoomId,
       mode,
+      sunTime,
     };
-  }, [exteriorHex, interiorHex, roofHex, floorTexture, selectedRoomId, mode]);
+  }, [exteriorHex, interiorHex, roofHex, floorTexture, selectedRoomId, mode, sunTime]);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -138,13 +146,17 @@ export function Viewport3D({
     renderer.setSize(width, height, false);
     container.appendChild(canvas);
 
+    const initialSun = computeSunLightParams(sunTime);
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xefece6);
+    scene.background = new THREE.Color(initialSun.bgHex);
     sceneRef.current = scene;
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const aptEnv = createApartmentEnvironmentScene();
+    const envTex = pmremGenerator.fromScene(aptEnv.scene, 0.04).texture;
     scene.environment = envTex;
+    aptEnv.dispose();
     pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.25, 400);
@@ -160,45 +172,58 @@ export function Viewport3D({
     controls.update();
     controlsRef.current = controls;
 
-    const ambientLight = new THREE.AmbientLight(0xfffdf8, 0.55);
+    const ambientLight = new THREE.AmbientLight(0xfffdf8, 0.42);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xfffdf7, 0xd6cfc2, 1.05);
+    const hemiLight = new THREE.HemisphereLight(0xfffdf7, 0xd6cfc2, initialSun.hemiIntensity);
     scene.add(hemiLight);
+    hemiLightRef.current = hemiLight;
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
-    keyLight.position.set(34, 48, 30);
+    const keyLight = new THREE.DirectionalLight(initialSun.sunHex, initialSun.sunIntensity);
+    keyLight.position.set(...initialSun.position);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 2048;
     keyLight.shadow.mapSize.height = 2048;
     keyLight.shadow.camera.near = 5;
-    keyLight.shadow.camera.far = 140;
-    const d = 36;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.camera.far = 160;
+    keyLight.shadow.radius = 2.5;
+    keyLight.shadow.bias = -0.0003;
+    keyLight.shadow.normalBias = 0.035;
     scene.add(keyLight);
+    keyLightRef.current = keyLight;
 
-    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.65);
     rimLight.position.set(-32, 24, -36);
     scene.add(rimLight);
 
-    const interiorLight = new THREE.PointLight(0xfef3c7, 22, 48, 1.4);
-    interiorLight.position.set(-8, 8.2, 2);
+    const interiorLight = new THREE.PointLight(0xffdfa8, 28, 42, 1.45);
     scene.add(interiorLight);
     interiorLightRef.current = interiorLight;
 
-    const upperLight = new THREE.PointLight(0xfef3c7, 16, 42, 1.4);
-    upperLight.position.set(-4, 17.8, -2);
+    const upperLight = new THREE.PointLight(0xffdfa8, 22, 38, 1.45);
     scene.add(upperLight);
     upperLightRef.current = upperLight;
 
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     renderCapsRef.current = { isSoftwareGl, maxAnisotropy };
     const model = buildResidenceModel(isSoftwareGl, maxAnisotropy, rooms, layout);
+    const d = model.interiorLightAnchors?.shadowHalfSpan || 38;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.camera.updateProjectionMatrix();
+
+    if (model.interiorLightAnchors?.ground) {
+      interiorLight.position.set(...model.interiorLightAnchors.ground);
+    }
+    if (model.interiorLightAnchors?.upper) {
+      upperLight.position.set(...model.interiorLightAnchors.upper);
+      upperLight.visible = true;
+    } else {
+      upperLight.visible = false;
+    }
+
     model.setExteriorColor(exteriorHex);
     model.setInteriorColor(interiorHex);
     model.setRoofColor(roofHex);
@@ -455,8 +480,46 @@ export function Viewport3D({
     nextModel.setModeAppearance(s.mode);
     scene.add(nextModel.root);
     modelRef.current = nextModel;
+
+    if (keyLightRef.current) {
+      const d = nextModel.interiorLightAnchors?.shadowHalfSpan || 38;
+      keyLightRef.current.shadow.camera.left = -d;
+      keyLightRef.current.shadow.camera.right = d;
+      keyLightRef.current.shadow.camera.top = d;
+      keyLightRef.current.shadow.camera.bottom = -d;
+      keyLightRef.current.shadow.camera.updateProjectionMatrix();
+    }
+    if (interiorLightRef.current && nextModel.interiorLightAnchors?.ground) {
+      interiorLightRef.current.position.set(...nextModel.interiorLightAnchors.ground);
+    }
+    if (upperLightRef.current) {
+      if (nextModel.interiorLightAnchors?.upper) {
+        upperLightRef.current.position.set(...nextModel.interiorLightAnchors.upper);
+        upperLightRef.current.visible = true;
+      } else {
+        upperLightRef.current.visible = false;
+      }
+    }
+
     requestRenderRef.current();
   }, [layout, rooms]);
+
+  useEffect(() => {
+    const keyLight = keyLightRef.current;
+    const hemiLight = hemiLightRef.current;
+    const scene = sceneRef.current;
+    if (!keyLight || !hemiLight || !scene) return;
+
+    const sun = computeSunLightParams(sunTime);
+    keyLight.position.set(...sun.position);
+    keyLight.color.setHex(sun.sunHex);
+    keyLight.intensity = sun.sunIntensity;
+    hemiLight.intensity = sun.hemiIntensity;
+    if (scene.background instanceof THREE.Color) {
+      scene.background.setHex(sun.bgHex);
+    }
+    requestRenderRef.current();
+  }, [sunTime]);
 
   useEffect(() => {
     const model = modelRef.current;
@@ -494,9 +557,9 @@ export function Viewport3D({
     model.setSelectedRoom(selectedRoomId, rooms);
 
     if (interiorLightRef.current && upperLightRef.current) {
-      const boost = mode === 'walk' || mode === 'dollhouse' ? 1.45 : 1.0;
-      interiorLightRef.current.intensity = 22 * boost;
-      upperLightRef.current.intensity = 16 * boost;
+      const boost = mode === 'walk' || mode === 'dollhouse' ? 1.55 : 1.0;
+      interiorLightRef.current.intensity = 28 * boost;
+      upperLightRef.current.intensity = 22 * boost;
     }
 
     const activeRoom =
@@ -532,10 +595,10 @@ export function Viewport3D({
   if (webglUnavailable) {
     const patternUrl = `url(#fallback-tex-${floorTexture})`;
     return (
-      <div className="w-full h-full flex items-center justify-center p-6 pt-16 pb-20 bg-[#EFECE6]">
+      <div className="w-full h-full flex items-center justify-center p-6 pt-16 pb-20 bg-daylight">
         <svg
           viewBox="0 0 680 460"
-          className="w-full max-w-2xl h-auto rounded-xl bg-[#FFFDF9] border border-[#E7E5E4] shadow-sm p-2"
+          className="w-full max-w-2xl h-auto rounded-xl bg-drafting-paper border border-warm-border shadow-sm p-2"
           role="img"
           aria-label="Interactive architectural model viewport"
         >
@@ -601,14 +664,14 @@ export function Viewport3D({
   }
 
   return (
-    <div className="relative w-full h-full min-h-105 bg-[#EFECE6]">
+    <div className="relative w-full h-full min-h-105 bg-daylight">
       <div
         ref={mountRef}
         className="w-full h-full cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D architectural model viewport"
       />
       {mode === 'walk' && (
-        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#FFFFFF]/95 border border-[#E7E5E4] shadow-xs font-mono text-[11px] text-[#57534E] whitespace-nowrap">
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-surface/95 border border-warm-border shadow-xs font-mono text-[11px] text-warm-slate whitespace-nowrap">
           {`EYE-LEVEL VIEW · 5.5 ft CAMERA · Drag to look · WASD to walk`}
         </div>
       )}

@@ -4,7 +4,7 @@ export function DisclaimerBanner({ compact = false }) {
   return (
     <div
       role="note"
-      className={`inline-flex items-center gap-2 rounded-md border border-[#E7E5E4] bg-[#FFFFFF]/95 text-[#57534E] font-mono shadow-xs ${
+      className={`inline-flex items-center gap-2 rounded-md border border-warm-border bg-surface/95 text-warm-slate font-mono shadow-xs ${
         compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-[12px]'
       }`}
     >

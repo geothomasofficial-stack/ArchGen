@@ -92,38 +92,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
-      <header className="h-14 shrink-0 bg-[#FFFFFF] border-b border-[#E7E5E4] px-5 flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(28,25,23,0.04)]">
+    <div className="min-h-screen flex flex-col bg-alabaster text-charcoal font-body antialiased">
+      <header className="h-14 shrink-0 bg-surface border-b border-warm-border px-5 flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(28,25,23,0.04)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-[#FFF7ED] border border-[#C2410C]/35 flex items-center justify-center text-[#C2410C]">
+          <div className="w-8 h-8 rounded-md bg-terracotta-soft border border-terracotta/35 flex items-center justify-center text-terracotta">
             <Box className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span className="font-headline text-[18px] leading-6 font-semibold text-[#1C1917] tracking-tight">
+          <span className="font-headline text-[18px] leading-6 font-semibold text-charcoal tracking-tight">
             ArchGen 3D
           </span>
         </div>
 
-        <span className="font-mono text-[12px] text-[#57534E]">
+        <span className="font-mono text-[12px] text-warm-slate">
           Architectural Studio · v1.0
         </span>
       </header>
 
       <main className="flex-1 cad-grid-bg flex flex-col items-center justify-center p-5 sm:p-8 gap-5">
-        <div className="w-full max-w-lg rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] p-6 sm:p-8 shadow-[0_12px_36px_rgba(28,25,23,0.06)] flex flex-col gap-5">
+        <div className="w-full max-w-lg rounded-xl bg-surface border border-warm-border p-6 sm:p-8 shadow-[0_12px_36px_rgba(28,25,23,0.06)] flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#C2410C] font-medium">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-terracotta font-medium">
                 Parametric House Studio
               </span>
-              <h1 className="font-headline text-[24px] leading-7.5 font-semibold text-[#1C1917] mt-0.5">
+              <h1 className="font-headline text-[24px] leading-7.5 font-semibold text-charcoal mt-0.5">
                 {mode === 'login' ? 'Studio Sign In' : 'Create Studio Account'}
               </h1>
-              <p className="font-body text-[13px] text-[#57534E] mt-1">
+              <p className="font-body text-[13px] text-warm-slate mt-1">
                 Select your workspace role to continue.
               </p>
             </div>
 
-            <div className="inline-flex rounded-lg bg-[#F3F1EC] border border-[#E7E5E4] p-1">
+            <div className="inline-flex rounded-lg bg-stone border border-warm-border p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -133,8 +133,8 @@ export default function LoginPage() {
                 }}
                 className={`px-3 py-1 rounded-md font-label text-[12px] font-medium transition-colors cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-[#C2410C] text-white shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
+                    ? 'bg-terracotta text-white shadow-xs'
+                    : 'text-warm-slate hover:text-charcoal'
                 }`}
               >
                 Sign In
@@ -148,8 +148,8 @@ export default function LoginPage() {
                 }}
                 className={`px-3 py-1 rounded-md font-label text-[12px] font-medium transition-colors cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-[#C2410C] text-white shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
+                    ? 'bg-terracotta text-white shadow-xs'
+                    : 'text-warm-slate hover:text-charcoal'
                 }`}
               >
                 Register
@@ -159,7 +159,7 @@ export default function LoginPage() {
 
           {/* Role Selector */}
           <div className="flex flex-col gap-2">
-            <span className="font-label text-[12px] font-medium text-[#57534E]">
+            <span className="font-label text-[12px] font-medium text-warm-slate">
               Workspace Role
             </span>
             <div role="radiogroup" aria-label="Select role" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -175,18 +175,18 @@ export default function LoginPage() {
                     onClick={() => setRole(opt.id)}
                     className={`rounded-lg p-3 border text-left flex flex-col gap-1.5 transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#FFF7ED] border-[#C2410C] text-[#1C1917] shadow-xs'
-                        : 'bg-[#FAF9F6] border-[#E7E5E4] text-[#57534E] hover:border-[#C2410C]/60 hover:text-[#1C1917]'
+                        ? 'bg-terracotta-soft border-terracotta text-charcoal shadow-xs'
+                        : 'bg-alabaster border-warm-border text-warm-slate hover:border-terracotta/60 hover:text-charcoal'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <Icon className={`w-4 h-4 ${active ? 'text-[#C2410C]' : 'text-[#57534E]'}`} aria-hidden="true" />
-                      {active && <UserCheck className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />}
+                      <Icon className={`w-4 h-4 ${active ? 'text-terracotta' : 'text-warm-slate'}`} aria-hidden="true" />
+                      {active && <UserCheck className="w-3.5 h-3.5 text-terracotta" aria-hidden="true" />}
                     </div>
-                    <span className="font-title text-[13px] font-semibold text-[#1C1917]">
+                    <span className="font-title text-[13px] font-semibold text-charcoal">
                       {opt.label}
                     </span>
-                    <span className="font-body text-[11px] leading-3.5 text-[#57534E]">
+                    <span className="font-body text-[11px] leading-3.5 text-warm-slate">
                       {opt.subtitle}
                     </span>
                   </button>
@@ -198,57 +198,57 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {mode === 'register' && (
               <label className="flex flex-col gap-1">
-                <span className="font-label text-[12px] font-medium text-[#57534E]">
+                <span className="font-label text-[12px] font-medium text-warm-slate">
                   Full Name
                 </span>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <User className="w-4 h-4 text-warm-slate absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Full name"
-                    className="w-full rounded-md bg-[#FAF9F6] border border-[#E7E5E4] pl-9 pr-3 py-2 font-body text-[14px] text-[#1C1917] placeholder-[#57534E]/60 focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none"
+                    className="w-full rounded-md bg-alabaster border border-warm-border pl-9 pr-3 py-2 font-body text-[14px] text-charcoal placeholder-warm-slate/60 focus:bg-surface focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none"
                   />
                 </div>
               </label>
             )}
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-[#57534E]">
+              <span className="font-label text-[12px] font-medium text-warm-slate">
                 Email Address
               </span>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-warm-slate absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-md bg-[#FAF9F6] border border-[#E7E5E4] pl-9 pr-3 py-2 font-body text-[14px] text-[#1C1917] placeholder-[#57534E]/60 focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none"
+                  className="w-full rounded-md bg-alabaster border border-warm-border pl-9 pr-3 py-2 font-body text-[14px] text-charcoal placeholder-warm-slate/60 focus:bg-surface focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none"
                 />
               </div>
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] font-medium text-[#57534E]">
+              <span className="font-label text-[12px] font-medium text-warm-slate">
                 Password
               </span>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-warm-slate absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-md bg-[#FAF9F6] border border-[#E7E5E4] pl-9 pr-3 py-2 font-body text-[14px] text-[#1C1917] placeholder-[#57534E]/60 focus:bg-[#FFFFFF] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none"
+                  className="w-full rounded-md bg-alabaster border border-warm-border pl-9 pr-3 py-2 font-body text-[14px] text-charcoal placeholder-warm-slate/60 focus:bg-surface focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none"
                 />
               </div>
             </label>
 
             {mode === 'register' && role === 'architect' && (
               <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 font-body text-[12px] text-amber-900">
-                Architect accounts start as <span className="text-[#C2410C] font-mono font-medium">unverified</span> until approved by an Admin.
+                Architect accounts start as <span className="text-terracotta font-mono font-medium">unverified</span> until approved by an Admin.
               </div>
             )}
 
@@ -267,7 +267,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#C2410C] text-white font-label text-[14px] font-medium hover:bg-[#9A3412] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-1 transition-colors shadow-xs cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-terracotta text-white font-label text-[14px] font-medium hover:bg-terracotta-hover disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-1 transition-colors shadow-xs cursor-pointer"
             >
               <span>
                 {loading

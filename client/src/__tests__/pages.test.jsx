@@ -6,6 +6,7 @@ import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 import { generatePreviewLayout } from '../layout/previewSolver';
 import { buildResidenceModel } from '../three/buildResidenceModel';
+import { computeSunLightParams } from '../three/sunLighting';
 import {
   clampWalkPosition,
   computeWalkBounds,
@@ -618,6 +619,24 @@ describe('ArchGen 3D CAD Studio Pages & Layout Flow', () => {
     expect(model.clickTargets.map((t) => t.userData.roomId)).toEqual(
       customLayout.rooms.map((r) => r.id),
     );
+    expect(model.interiorLightAnchors?.ground).toHaveLength(3);
+    expect(model.interiorLightAnchors?.upper).toHaveLength(3);
     model.dispose();
+  });
+
+  it('computes dynamic Morning, Noon, and Golden Hour sun angles and colors', () => {
+    const morning = computeSunLightParams(10);
+    const noon = computeSunLightParams(50);
+    const golden = computeSunLightParams(90);
+
+    expect(morning.label).toBe('Morning');
+    expect(noon.label).toBe('Noon');
+    expect(golden.label).toBe('Golden Hour');
+
+    expect(noon.position[1]).toBeGreaterThan(morning.position[1]);
+    expect(noon.position[1]).toBeGreaterThan(golden.position[1]);
+    expect(morning.position[0]).toBeGreaterThan(0);
+    expect(golden.position[0]).toBeLessThan(0);
+    expect(golden.sunHex).not.toBe(noon.sunHex);
   });
 });

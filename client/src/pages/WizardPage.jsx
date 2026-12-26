@@ -194,18 +194,18 @@ export default function WizardPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#1C1917] font-body antialiased">
+    <div className="min-h-screen flex flex-col bg-alabaster text-charcoal font-body antialiased">
       <CadNavbar projectName={form.title || 'New Residence Draft'} roleLabel="Homeowner" />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[420px_1fr] min-h-0">
         {/* LEFT PANEL: WARM STONE WIZARD */}
-        <aside className="bg-[#F3F1EC] border-b lg:border-b-0 lg:border-r border-[#E7E5E4] flex flex-col justify-between min-h-0">
+        <aside className="bg-stone border-b lg:border-b-0 lg:border-r border-warm-border flex flex-col justify-between min-h-0">
           <div className="p-5 flex flex-col gap-5 overflow-y-auto studio-scroll">
             {/* Saved Projects Quick Switcher */}
-            <div className="rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-3 flex items-center justify-between gap-2 shadow-xs">
+            <div className="rounded-lg bg-surface border border-warm-border p-3 flex items-center justify-between gap-2 shadow-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <FolderOpen className="w-4 h-4 text-[#C2410C] shrink-0" aria-hidden="true" />
-                <span className="font-label text-[12px] text-[#57534E] truncate">
+                <FolderOpen className="w-4 h-4 text-terracotta shrink-0" aria-hidden="true" />
+                <span className="font-label text-[12px] text-warm-slate truncate">
                   {loadingProjects
                     ? 'Loading saved plans...'
                     : savedProjects.length > 0
@@ -220,7 +220,7 @@ export default function WizardPage() {
                   onChange={(e) => {
                     if (e.target.value) navigate(`/studio?projectId=${e.target.value}`);
                   }}
-                  className="rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2 py-1 font-mono text-[11px] text-[#1C1917] focus:border-[#C2410C] focus:outline-none max-w-44"
+                  className="rounded-md bg-alabaster border border-warm-border px-2 py-1 font-mono text-[11px] text-charcoal focus:border-terracotta focus:outline-none max-w-44"
                 >
                   <option value="" disabled>
                     Open in Studio...
@@ -237,10 +237,10 @@ export default function WizardPage() {
             {/* Wizard Header & Stepper Tabs */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-headline text-[18px] leading-6 font-semibold text-[#1C1917]">
+                <h2 className="font-headline text-[18px] leading-6 font-semibold text-charcoal">
                   House Requirement Wizard
                 </h2>
-                <span className="font-mono text-[12px] text-[#C2410C] font-medium tabular-nums">
+                <span className="font-mono text-[12px] text-terracotta font-medium tabular-nums">
                   Step {form.step} / 4
                 </span>
               </div>
@@ -255,20 +255,20 @@ export default function WizardPage() {
                       onClick={() => updateForm({ step: tab.step })}
                       className={`flex flex-col items-start gap-1 p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#FFFFFF] border-[#C2410C] shadow-xs'
-                          : 'bg-[#FFFFFF]/80 border-[#E7E5E4] hover:border-[#C2410C]/60'
+                          ? 'bg-surface border-terracotta shadow-xs'
+                          : 'bg-surface/80 border-warm-border hover:border-terracotta/60'
                       }`}
                     >
                       <span
                         className={`font-mono text-[12px] font-medium tabular-nums ${
-                          active ? 'text-[#C2410C]' : 'text-[#57534E]'
+                          active ? 'text-terracotta' : 'text-warm-slate'
                         }`}
                       >
                         {tab.num}
                       </span>
                       <span
                         className={`font-label text-[11px] font-medium ${
-                          active ? 'text-[#1C1917]' : 'text-[#57534E]'
+                          active ? 'text-charcoal' : 'text-warm-slate'
                         }`}
                       >
                         {tab.label}
@@ -283,7 +283,7 @@ export default function WizardPage() {
             {form.step === 1 && (
               <section className="flex flex-col gap-4">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-[12px] font-medium text-[#57534E]">
+                  <span className="font-label text-[12px] font-medium text-warm-slate">
                     Project Name
                   </span>
                   <input
@@ -291,23 +291,23 @@ export default function WizardPage() {
                     value={form.title}
                     onChange={(e) => updateForm({ title: e.target.value })}
                     placeholder="Enter residence name (e.g. Plot 42 Residence)"
-                    className="w-full rounded-md bg-[#FFFFFF] border border-[#E7E5E4] px-3 py-2 font-body text-[14px] text-[#1C1917] placeholder-[#57534E]/60 focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none shadow-2xs"
+                    className="w-full rounded-md bg-surface border border-warm-border px-3 py-2 font-body text-[14px] text-charcoal placeholder-warm-slate/60 focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none shadow-2xs"
                   />
                 </label>
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                    <h3 className="font-title text-[14px] font-semibold text-charcoal">
                       Plot Dimensions
                     </h3>
-                    <span className="font-mono text-[12px] text-[#C2410C] font-medium tabular-nums">
+                    <span className="font-mono text-[12px] text-terracotta font-medium tabular-nums">
                       {plotSqFt.toLocaleString()} Sq.Ft
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[12px] font-medium text-[#57534E]">
+                      <span className="font-label text-[12px] font-medium text-warm-slate">
                         Plot Width (ft)
                       </span>
                       <input
@@ -324,12 +324,12 @@ export default function WizardPage() {
                             setCentsDraft(((w * form.plotLength) / SQFT_PER_CENT).toFixed(2));
                           }
                         }}
-                        className="w-full rounded-md bg-[#FFFFFF] border border-[#E7E5E4] px-3 py-2 font-mono text-[14px] text-[#1C1917] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none tabular-nums"
+                        className="w-full rounded-md bg-surface border border-warm-border px-3 py-2 font-mono text-[14px] text-charcoal focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none tabular-nums"
                       />
                     </label>
 
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[12px] font-medium text-[#57534E]">
+                      <span className="font-label text-[12px] font-medium text-warm-slate">
                         Plot Length (ft)
                       </span>
                       <input
@@ -346,28 +346,28 @@ export default function WizardPage() {
                             setCentsDraft(((form.plotWidth * l) / SQFT_PER_CENT).toFixed(2));
                           }
                         }}
-                        className="w-full rounded-md bg-[#FFFFFF] border border-[#E7E5E4] px-3 py-2 font-mono text-[14px] text-[#1C1917] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none tabular-nums"
+                        className="w-full rounded-md bg-surface border border-warm-border px-3 py-2 font-mono text-[14px] text-charcoal focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none tabular-nums"
                       />
                     </label>
                   </div>
                 </div>
 
                 {/* Cents-to-SqFt Converter */}
-                <article className="rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-4 flex flex-col gap-2 shadow-xs">
+                <article className="rounded-lg bg-surface border border-warm-border p-4 flex flex-col gap-2 shadow-xs">
                   <header className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <ArrowLeftRight className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
-                      <h4 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                      <ArrowLeftRight className="w-4 h-4 text-terracotta" aria-hidden="true" />
+                      <h4 className="font-title text-[14px] font-semibold text-charcoal">
                         Cents-to-Sq.Ft Converter
                       </h4>
                     </div>
-                    <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
+                    <span className="font-mono text-[12px] text-warm-slate tabular-nums">
                       1 Cent = 435.6
                     </span>
                   </header>
                   <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-1">
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] font-medium text-[#57534E]">
+                      <span className="font-label text-[11px] font-medium text-warm-slate">
                         Cents
                       </span>
                       <input
@@ -377,15 +377,15 @@ export default function WizardPage() {
                         max="50"
                         value={centsDraft}
                         onChange={(e) => handleCentsChange(e.target.value)}
-                        className="w-full rounded-md bg-[#FAF9F6] border border-[#E7E5E4] px-2.5 py-1.5 font-mono text-[14px] text-[#1C1917] focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] focus:outline-none tabular-nums"
+                        className="w-full rounded-md bg-alabaster border border-warm-border px-2.5 py-1.5 font-mono text-[14px] text-charcoal focus:border-terracotta focus:ring-1 focus:ring-terracotta focus:outline-none tabular-nums"
                       />
                     </label>
-                    <ArrowRight className="w-4 h-4 text-[#57534E] mt-4" aria-hidden="true" />
+                    <ArrowRight className="w-4 h-4 text-warm-slate mt-4" aria-hidden="true" />
                     <div className="flex flex-col gap-1">
-                      <span className="font-label text-[11px] font-medium text-[#57534E]">
+                      <span className="font-label text-[11px] font-medium text-warm-slate">
                         Converted Sq.Ft
                       </span>
-                      <div className="rounded-md bg-[#FFF7ED] border border-[#C2410C]/30 px-2.5 py-1.5 font-mono text-[14px] text-[#C2410C] font-medium tabular-nums">
+                      <div className="rounded-md bg-terracotta-soft border border-terracotta/30 px-2.5 py-1.5 font-mono text-[14px] text-terracotta font-medium tabular-nums">
                         {plotSqFt.toLocaleString()}
                       </div>
                     </div>
@@ -394,7 +394,7 @@ export default function WizardPage() {
 
                 {/* Floors */}
                 <div className="flex flex-col gap-2">
-                  <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">Floors</h3>
+                  <h3 className="font-title text-[14px] font-semibold text-charcoal">Floors</h3>
                   <div className="grid grid-cols-2 gap-3">
                     {[
                       { val: 1, title: 'Ground', sub: '1-floor plan', icon: Home },
@@ -409,24 +409,24 @@ export default function WizardPage() {
                           onClick={() => updateForm({ floors: opt.val })}
                           className={`rounded-lg border p-3 flex items-center justify-between text-left transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#FFFFFF] border-[#C2410C] shadow-xs'
-                              : 'bg-[#FFFFFF]/80 border-[#E7E5E4] hover:border-[#C2410C]/60'
+                              ? 'bg-surface border-terracotta shadow-xs'
+                              : 'bg-surface/80 border-warm-border hover:border-terracotta/60'
                           }`}
                         >
                           <div className="flex flex-col">
-                            <span className="font-title text-[14px] font-semibold text-[#1C1917]">
+                            <span className="font-title text-[14px] font-semibold text-charcoal">
                               {opt.title}
                             </span>
                             <span
                               className={`font-body text-[12px] ${
-                                active ? 'text-[#C2410C]' : 'text-[#57534E]'
+                                active ? 'text-terracotta' : 'text-warm-slate'
                               }`}
                             >
                               {opt.sub}
                             </span>
                           </div>
                           <Icon
-                            className={`w-4 h-4 ${active ? 'text-[#C2410C]' : 'text-[#57534E]'}`}
+                            className={`w-4 h-4 ${active ? 'text-terracotta' : 'text-warm-slate'}`}
                             aria-hidden="true"
                           />
                         </button>
@@ -437,7 +437,7 @@ export default function WizardPage() {
 
                 {/* Entrance Facing */}
                 <div className="flex flex-col gap-2">
-                  <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                  <h3 className="font-title text-[14px] font-semibold text-charcoal">
                     Entrance Facing
                   </h3>
                   <div className="grid grid-cols-4 gap-2">
@@ -450,8 +450,8 @@ export default function WizardPage() {
                           onClick={() => updateForm({ facing: dir })}
                           className={`rounded-md py-2 px-2 border font-label text-[12px] font-medium transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#C2410C] border-[#C2410C] text-white shadow-xs'
-                              : 'bg-[#FFFFFF] border-[#E7E5E4] text-[#57534E] hover:border-[#C2410C] hover:text-[#1C1917]'
+                              ? 'bg-terracotta border-terracotta text-white shadow-xs'
+                              : 'bg-surface border-warm-border text-warm-slate hover:border-terracotta hover:text-charcoal'
                           }`}
                         >
                           {dir}
@@ -467,10 +467,10 @@ export default function WizardPage() {
             {form.step === 2 && (
               <section className="flex flex-col gap-3.5">
                 <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                  <h3 className="font-title text-[14px] font-semibold text-charcoal">
                     Room Program
                   </h3>
-                  <p className="font-body text-[12px] text-[#57534E]">
+                  <p className="font-body text-[12px] text-warm-slate">
                     Setback margins: 3 ft front, 2 ft sides &amp; rear.
                   </p>
                 </div>
@@ -518,15 +518,15 @@ export default function WizardPage() {
                       key={cfg.key}
                       role="group"
                       aria-label={cfg.label}
-                      className="flex items-center justify-between gap-3 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] px-4 py-3 shadow-xs"
+                      className="flex items-center justify-between gap-3 rounded-lg bg-surface border border-warm-border px-4 py-3 shadow-xs"
                     >
                       <div className="flex items-center gap-3">
-                        <Icon className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
+                        <Icon className="w-4 h-4 text-terracotta" aria-hidden="true" />
                         <div className="flex flex-col">
-                          <span className="font-label text-[14px] font-medium text-[#1C1917]">
+                          <span className="font-label text-[14px] font-medium text-charcoal">
                             {cfg.label}
                           </span>
-                          <span className="font-body text-[12px] text-[#57534E]">
+                          <span className="font-body text-[12px] text-warm-slate">
                             {cfg.sub}
                           </span>
                         </div>
@@ -537,11 +537,11 @@ export default function WizardPage() {
                           aria-label={`Decrease ${cfg.label}`}
                           disabled={value <= cfg.min}
                           onClick={() => updateForm({ [cfg.key]: Math.max(cfg.min, value - 1) })}
-                          className="w-8 h-8 rounded-md bg-[#FAF9F6] border border-[#E7E5E4] text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                          className="w-8 h-8 rounded-md bg-alabaster border border-warm-border text-charcoal hover:border-terracotta hover:text-terracotta disabled:opacity-40 flex items-center justify-center cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                        <span className="w-8 text-center font-mono text-[14px] text-[#1C1917] font-medium tabular-nums">
+                        <span className="w-8 text-center font-mono text-[14px] text-charcoal font-medium tabular-nums">
                           {value}
                         </span>
                         <button
@@ -549,7 +549,7 @@ export default function WizardPage() {
                           aria-label={`Increase ${cfg.label}`}
                           disabled={value >= cfg.max}
                           onClick={() => updateForm({ [cfg.key]: Math.min(cfg.max, value + 1) })}
-                          className="w-8 h-8 rounded-md bg-[#FAF9F6] border border-[#E7E5E4] text-[#1C1917] hover:border-[#C2410C] hover:text-[#C2410C] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                          className="w-8 h-8 rounded-md bg-alabaster border border-warm-border text-charcoal hover:border-terracotta hover:text-terracotta disabled:opacity-40 flex items-center justify-center cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -561,7 +561,7 @@ export default function WizardPage() {
                 {/* Kitchen Type & Front Sit-Out */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="flex flex-col gap-1.5">
-                    <span className="font-label text-[12px] font-medium text-[#57534E]">
+                    <span className="font-label text-[12px] font-medium text-warm-slate">
                       Kitchen Layout
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -572,8 +572,8 @@ export default function WizardPage() {
                           onClick={() => updateForm({ kitchenType: k })}
                           className={`rounded-md py-2 border font-label text-[12px] font-medium capitalize cursor-pointer ${
                             form.kitchenType === k
-                              ? 'bg-[#C2410C] border-[#C2410C] text-white'
-                              : 'bg-[#FFFFFF] border-[#E7E5E4] text-[#57534E] hover:border-[#C2410C] hover:text-[#1C1917]'
+                              ? 'bg-terracotta border-terracotta text-white'
+                              : 'bg-surface border-warm-border text-warm-slate hover:border-terracotta hover:text-charcoal'
                           }`}
                         >
                           {k}
@@ -583,7 +583,7 @@ export default function WizardPage() {
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="font-label text-[12px] font-medium text-[#57534E]">
+                    <span className="font-label text-[12px] font-medium text-warm-slate">
                       Front Sit-Out
                     </span>
                     <button
@@ -591,8 +591,8 @@ export default function WizardPage() {
                       onClick={() => updateForm({ hasPorch: !form.hasPorch })}
                       className={`rounded-md py-2 px-3 border font-label text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                         form.hasPorch
-                          ? 'bg-[#FFF7ED] border-[#C2410C] text-[#9A3412]'
-                          : 'bg-[#FFFFFF] border-[#E7E5E4] text-[#57534E]'
+                          ? 'bg-terracotta-soft border-terracotta text-terracotta-hover'
+                          : 'bg-surface border-warm-border text-warm-slate'
                       }`}
                     >
                       <Sofa className="w-3.5 h-3.5" aria-hidden="true" />
@@ -607,10 +607,10 @@ export default function WizardPage() {
             {form.step === 3 && (
               <section className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                  <h3 className="font-title text-[14px] font-semibold text-charcoal">
                     Roof Style
                   </h3>
-                  <p className="font-body text-[12px] text-[#57534E]">
+                  <p className="font-body text-[12px] text-warm-slate">
                     Select structural roof geometry for 3D massing.
                   </p>
                 </div>
@@ -625,24 +625,24 @@ export default function WizardPage() {
                         onClick={() => updateForm({ roofStyle: opt.id })}
                         className={`rounded-lg border p-3 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#FFFFFF] border-[#C2410C] shadow-xs'
-                            : 'bg-[#FFFFFF]/80 border-[#E7E5E4] hover:border-[#C2410C]/60'
+                            ? 'bg-surface border-terracotta shadow-xs'
+                            : 'bg-surface/80 border-warm-border hover:border-terracotta/60'
                         }`}
                       >
-                        <div className="h-12 w-full flex items-center justify-center bg-[#FAF9F6] rounded-md border border-[#E7E5E4]">
+                        <div className="h-12 w-full flex items-center justify-center bg-alabaster rounded-md border border-warm-border">
                           <RoofSchematicSvg style={opt.id} active={active} />
                         </div>
                         <div className="flex items-center justify-between w-full">
-                          <span className="font-title text-[13px] font-semibold text-[#1C1917]">
+                          <span className="font-title text-[13px] font-semibold text-charcoal">
                             {opt.id}
                           </span>
                           {active ? (
-                            <CheckCircle2 className="w-4 h-4 text-[#C2410C]" aria-hidden="true" />
+                            <CheckCircle2 className="w-4 h-4 text-terracotta" aria-hidden="true" />
                           ) : (
                             <Circle className="w-4 h-4 text-[#A8A29E]" aria-hidden="true" />
                           )}
                         </div>
-                        <span className="font-body text-[12px] text-[#57534E]">
+                        <span className="font-body text-[12px] text-warm-slate">
                           {opt.subtitle}
                         </span>
                       </button>
@@ -656,38 +656,38 @@ export default function WizardPage() {
             {form.step === 4 && (
               <section className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-[14px] font-semibold text-[#1C1917]">
+                  <h3 className="font-title text-[14px] font-semibold text-charcoal">
                     Review &amp; Generate
                   </h3>
-                  <p className="font-body text-[12px] text-[#57534E]">
+                  <p className="font-body text-[12px] text-warm-slate">
                     Saves your project, solves rectangular room coordinates, and opens the 2D/3D Studio.
                   </p>
                 </div>
 
-                <article className="rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-4 flex flex-col gap-4 shadow-xs">
+                <article className="rounded-lg bg-surface border border-warm-border p-4 flex flex-col gap-4 shadow-xs">
                   <dl className="grid grid-cols-2 gap-y-3 gap-x-4">
                     <div className="flex flex-col gap-0.5">
-                      <dt className="font-label text-[11px] text-[#57534E]">Plot Size</dt>
-                      <dd className="font-mono text-[14px] text-[#1C1917] font-medium tabular-nums">
+                      <dt className="font-label text-[11px] text-warm-slate">Plot Size</dt>
+                      <dd className="font-mono text-[14px] text-charcoal font-medium tabular-nums">
                         {form.plotWidth} × {form.plotLength} ft
                       </dd>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <dt className="font-label text-[11px] text-[#57534E]">Configuration</dt>
-                      <dd className="font-mono text-[14px] text-[#1C1917] font-medium">
+                      <dt className="font-label text-[11px] text-warm-slate">Configuration</dt>
+                      <dd className="font-mono text-[14px] text-charcoal font-medium">
                         {form.floors === 2 ? 'G+1' : 'Ground'} / {form.facing}
                       </dd>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <dt className="font-label text-[11px] text-[#57534E]">Rooms</dt>
-                      <dd className="font-mono text-[14px] text-[#1C1917] font-medium tabular-nums">
+                      <dt className="font-label text-[11px] text-warm-slate">Rooms</dt>
+                      <dd className="font-mono text-[14px] text-charcoal font-medium tabular-nums">
                         {form.bedrooms}B · {form.attachedBaths + form.commonBaths}Ba ·{' '}
                         {form.kitchenType}
                       </dd>
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <dt className="font-label text-[11px] text-[#57534E]">Roof Style</dt>
-                      <dd className="font-mono text-[13px] text-[#C2410C] font-medium">{form.roofStyle}</dd>
+                      <dt className="font-label text-[11px] text-warm-slate">Roof Style</dt>
+                      <dd className="font-mono text-[13px] text-terracotta font-medium">{form.roofStyle}</dd>
                     </div>
                   </dl>
 
@@ -700,12 +700,12 @@ export default function WizardPage() {
                     </div>
                   )}
 
-                  <footer className="pt-3 border-t border-[#E7E5E4]">
+                  <footer className="pt-3 border-t border-warm-border">
                     <button
                       type="button"
                       disabled={submitting || Boolean(preview.error)}
                       onClick={handleGenerateProject}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#C2410C] text-white font-label text-[14px] font-medium hover:bg-[#9A3412] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] transition-colors shadow-xs cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-terracotta text-white font-label text-[14px] font-medium hover:bg-terracotta-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta transition-colors shadow-xs cursor-pointer"
                     >
                       <Box className="w-4 h-4" aria-hidden="true" />
                       <span>{submitting ? 'Generating Plan...' : 'Generate 2D & 3D Plan'}</span>
@@ -717,15 +717,15 @@ export default function WizardPage() {
           </div>
 
           {/* Wizard Footer Navigation */}
-          <div className="p-5 border-t border-[#E7E5E4] bg-[#F3F1EC] flex items-center justify-between gap-3 shrink-0">
+          <div className="p-5 border-t border-warm-border bg-stone flex items-center justify-between gap-3 shrink-0">
             <button
               type="button"
               disabled={form.step === 1}
               onClick={() => updateForm({ step: Math.max(1, form.step - 1) })}
-              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-[#FFFFFF] border border-[#E7E5E4] text-[#57534E] font-label text-[13px] font-medium transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-surface border border-warm-border text-warm-slate font-label text-[13px] font-medium transition-colors ${
                 form.step === 1
                   ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:border-[#C2410C] hover:text-[#1C1917] cursor-pointer'
+                  : 'hover:border-terracotta hover:text-charcoal cursor-pointer'
               }`}
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -736,7 +736,7 @@ export default function WizardPage() {
               <button
                 type="button"
                 onClick={() => updateForm({ step: Math.min(4, form.step + 1) })}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-[#C2410C] text-white font-label text-[13px] font-medium hover:bg-[#9A3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] transition-colors shadow-xs cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-terracotta text-white font-label text-[13px] font-medium hover:bg-terracotta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta transition-colors shadow-xs cursor-pointer"
               >
                 <span>Next Step</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -746,18 +746,18 @@ export default function WizardPage() {
         </aside>
 
         {/* RIGHT PANEL: BRIGHT ALABASTER DOT-GRID PREVIEW CANVAS + SUMMARY BAR */}
-        <section className="flex flex-col min-h-0 bg-[#FAF9F6]">
+        <section className="flex flex-col min-h-0 bg-alabaster">
           <div className="relative flex-1 cad-grid-bg overflow-hidden flex items-center justify-center p-6 min-h-125">
             {/* Top-Left Canvas HUD */}
             <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2 z-10">
-              <div className="inline-flex rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] p-1 gap-1 shadow-sm">
+              <div className="inline-flex rounded-lg bg-surface border border-warm-border p-1 gap-1 shadow-sm">
                 <button
                   type="button"
                   onClick={() => updateForm({ viewMode: '2d' })}
                   className={`px-3 py-1 rounded-md font-label text-[11px] font-medium transition-colors cursor-pointer ${
                     form.viewMode === '2d'
-                      ? 'bg-[#C2410C] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
+                      ? 'bg-terracotta text-white'
+                      : 'text-warm-slate hover:text-charcoal'
                   }`}
                 >
                   2D Plan
@@ -767,17 +767,17 @@ export default function WizardPage() {
                   onClick={() => updateForm({ viewMode: '3d' })}
                   className={`px-3 py-1 rounded-md font-label text-[11px] font-medium transition-colors cursor-pointer ${
                     form.viewMode === '3d'
-                      ? 'bg-[#C2410C] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
+                      ? 'bg-terracotta text-white'
+                      : 'text-warm-slate hover:text-charcoal'
                   }`}
                 >
                   3D Iso
                 </button>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] shadow-sm">
-                <span className="inline-block w-2 h-2 rounded-full bg-[#C2410C]" aria-hidden="true" />
-                <span className="font-mono text-[11px] text-[#1C1917]">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface border border-warm-border shadow-sm">
+                <span className="inline-block w-2 h-2 rounded-full bg-terracotta" aria-hidden="true" />
+                <span className="font-mono text-[11px] text-charcoal">
                   LIVE CAD · {form.floors === 2 ? 'G+1' : 'GROUND'}
                 </span>
               </div>
@@ -785,9 +785,9 @@ export default function WizardPage() {
 
             {/* Top-Right Canvas Zoom & Compass HUD */}
             <div className="hidden sm:flex absolute top-4 right-4 items-center gap-2 z-10">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] shadow-sm">
-                <Compass className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
-                <span className="font-mono text-[11px] text-[#1C1917]">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-warm-border shadow-sm">
+                <Compass className="w-3.5 h-3.5 text-terracotta" aria-hidden="true" />
+                <span className="font-mono text-[11px] text-charcoal">
                   {form.facing.toUpperCase()} FACING
                 </span>
               </div>
@@ -796,18 +796,18 @@ export default function WizardPage() {
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => updateForm({ zoom: Math.max(70, form.zoom - 10) })}
-                className="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] text-[#1C1917] hover:text-[#C2410C] hover:border-[#C2410C] shadow-sm flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-surface border border-warm-border text-charcoal hover:text-terracotta hover:border-terracotta shadow-sm flex items-center justify-center cursor-pointer"
               >
                 <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-              <span className="font-mono text-[12px] text-[#57534E] px-1 tabular-nums">
+              <span className="font-mono text-[12px] text-warm-slate px-1 tabular-nums">
                 {form.zoom}%
               </span>
               <button
                 type="button"
                 aria-label="Zoom in"
                 onClick={() => updateForm({ zoom: Math.min(130, form.zoom + 10) })}
-                className="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#E7E5E4] text-[#1C1917] hover:text-[#C2410C] hover:border-[#C2410C] shadow-sm flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-surface border border-warm-border text-charcoal hover:text-terracotta hover:border-terracotta shadow-sm flex items-center justify-center cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -817,7 +817,7 @@ export default function WizardPage() {
               preview.layout ? (
                 <Blueprint2D layout={preview.layout} zoom={form.zoom} compact />
               ) : (
-                <div className="rounded-lg bg-[#FFFFFF] border border-amber-300 px-5 py-4 font-body text-[13px] text-amber-900 max-w-md text-center shadow-sm">
+                <div className="rounded-lg bg-surface border border-amber-300 px-5 py-4 font-body text-[13px] text-amber-900 max-w-md text-center shadow-sm">
                   {preview.error}
                 </div>
               )
@@ -841,19 +841,19 @@ export default function WizardPage() {
                 />
               </div>
             ) : (
-              <div className="rounded-lg bg-[#FFFFFF] border border-amber-300 px-5 py-4 font-body text-[13px] text-amber-900 max-w-md text-center shadow-sm">
+              <div className="rounded-lg bg-surface border border-amber-300 px-5 py-4 font-body text-[13px] text-amber-900 max-w-md text-center shadow-sm">
                 {preview.error}
               </div>
             )}
 
             {/* Bottom Legend & Mandatory Disclaimer */}
             <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10 pointer-events-none">
-              <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#FFFFFF]/95 border border-[#E7E5E4] shadow-xs">
-                <span className="font-mono text-[11px] text-[#57534E]">
+              <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-surface/95 border border-warm-border shadow-xs">
+                <span className="font-mono text-[11px] text-warm-slate">
                   SETBACKS: 3ft F · 2ft S/R
                 </span>
-                <span className="h-3 w-px bg-[#E7E5E4]" aria-hidden="true" />
-                <span className="font-mono text-[11px] text-[#C2410C] font-medium">
+                <span className="h-3 w-px bg-warm-border" aria-hidden="true" />
+                <span className="font-mono text-[11px] text-terracotta font-medium">
                   ROOF: {form.roofStyle.toUpperCase()}
                 </span>
               </div>
@@ -864,31 +864,31 @@ export default function WizardPage() {
           </div>
 
           {/* BOTTOM SUMMARY BAR */}
-          <footer className="min-h-16 shrink-0 bg-[#FFFFFF] border-t border-[#E7E5E4] px-5 py-2 flex flex-wrap items-center justify-between gap-4">
+          <footer className="min-h-16 shrink-0 bg-surface border-t border-warm-border px-5 py-2 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-6">
               <div className="flex items-baseline gap-2">
-                <span className="font-label text-[12px] font-medium text-[#57534E]">
+                <span className="font-label text-[12px] font-medium text-warm-slate">
                   Total Built-Up
                 </span>
-                <span className="font-mono text-[20px] font-semibold text-[#1C1917] tabular-nums">
+                <span className="font-mono text-[20px] font-semibold text-charcoal tabular-nums">
                   {(preview.layout?.totalSqFt ?? 0).toLocaleString()} Sq.Ft
                 </span>
               </div>
 
-              <span className="h-6 w-px bg-[#E7E5E4]" aria-hidden="true" />
+              <span className="h-6 w-px bg-warm-border" aria-hidden="true" />
 
               <div className="flex items-baseline gap-2">
-                <span className="font-label text-[12px] font-medium text-[#57534E]">
+                <span className="font-label text-[12px] font-medium text-warm-slate">
                   Buildable Envelope
                 </span>
-                <span className="font-mono text-[20px] font-semibold text-[#C2410C] tabular-nums">
+                <span className="font-mono text-[20px] font-semibold text-terracotta tabular-nums">
                   {buildableArea.toLocaleString()} Sq.Ft
                 </span>
               </div>
             </div>
 
             <div className="hidden md:flex items-center gap-4">
-              <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
+              <span className="font-mono text-[12px] text-warm-slate tabular-nums">
                 {centsValue} Cents · {form.floors === 2 ? 'G+1' : 'Ground'} ·{' '}
                 {preview.layout?.rooms?.length ?? 0} Rooms
               </span>

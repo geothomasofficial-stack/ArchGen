@@ -60,6 +60,18 @@ function buildMassingFaces(project, showSetbacks) {
 
   faces.push({
     points: [
+      { x: -(pw + 0.5) / 2, y: -0.01, z: -(pd + 0.5) / 2 },
+      { x: (pw + 0.5) / 2, y: -0.01, z: -(pd + 0.5) / 2 },
+      { x: (pw + 0.5) / 2, y: -0.01, z: (pd + 0.5) / 2 },
+      { x: -(pw + 0.5) / 2, y: -0.01, z: (pd + 0.5) / 2 },
+    ],
+    fill: 'rgba(115, 130, 92, 0.18)',
+    stroke: '#A8A29E',
+    strokeWidth: 0.8,
+  });
+
+  faces.push({
+    points: [
       { x: -pw / 2, y: 0, z: -pd / 2 },
       { x: pw / 2, y: 0, z: -pd / 2 },
       { x: pw / 2, y: 0, z: pd / 2 },
@@ -118,6 +130,14 @@ function buildMassingFaces(project, showSetbacks) {
     back: '#D6D3D1',
   };
 
+  const plinthColors = {
+    top: '#78716C',
+    front: '#A8A29E',
+    right: '#78716C',
+    left: '#8C847E',
+    back: '#57534E',
+  };
+
   const rooms = project.layoutJson?.rooms;
   const hasSecondFloor =
     project.floors === 'G+1' ||
@@ -128,7 +148,10 @@ function buildMassingFaces(project, showSetbacks) {
   let roofCz = bCz;
   let roofW = bw;
   let roofD = bd;
-  let roofBaseY = hasSecondFloor ? 1.4 : 0.72;
+  const plinthH = 0.12;
+  const roofBaseY = hasSecondFloor ? 1.52 : 0.84;
+
+  faces.push(...createBoxFaces(bCx, 0, bCz, bw * 1.02, plinthH, bd * 1.02, plinthColors, '#57534E', 1));
 
   if (Array.isArray(rooms) && rooms.length > 0) {
     const topFloorNum = hasSecondFloor ? 2 : 1;
@@ -144,7 +167,7 @@ function buildMassingFaces(project, showSetbacks) {
       const rd = Math.max(0.15, Number(r.d) * scaleFactor);
       const isUpper = r.floor === 2;
       const isPorch = r.type === 'porch';
-      const yBottom = isUpper ? 0.72 : 0;
+      const yBottom = isUpper ? 0.84 : plinthH;
       const h = isPorch ? 0.14 : isUpper ? 0.68 : 0.72;
       const colors = isPorch
         ? { ...upperColors, top: '#FFEDD5', front: '#FFF7ED' }
@@ -169,9 +192,9 @@ function buildMassingFaces(project, showSetbacks) {
       roofD = Math.max(0.8, tMaxZ - tMinZ);
     }
   } else {
-    faces.push(...createBoxFaces(bCx, 0, bCz, bw, 0.72, bd, wallColors));
+    faces.push(...createBoxFaces(bCx, plinthH, bCz, bw, 0.72, bd, wallColors));
     if (hasSecondFloor) {
-      faces.push(...createBoxFaces(bCx, 0.72, bCz, bw * 0.92, 0.68, bd * 0.92, upperColors));
+      faces.push(...createBoxFaces(bCx, 0.84, bCz, bw * 0.92, 0.68, bd * 0.92, upperColors));
     }
   }
 
@@ -285,8 +308,8 @@ export function CadMassingViewport({ project }) {
 
   const projectedFaces = useMemo(() => {
     const rawFaces = buildMassingFaces(project, showSetbacks);
-    const groundFaces = rawFaces.slice(0, showSetbacks ? 2 : 1);
-    const massFaces = rawFaces.slice(showSetbacks ? 2 : 1);
+    const groundFaces = rawFaces.slice(0, showSetbacks ? 3 : 2);
+    const massFaces = rawFaces.slice(showSetbacks ? 3 : 2);
 
     const sortedMass = [...massFaces].sort(
       (a, b) => faceDepth(b.points, yaw, pitch) - faceDepth(a.points, yaw, pitch),
@@ -309,9 +332,9 @@ export function CadMassingViewport({ project }) {
   }, [project, showSetbacks, yaw, pitch, preset]);
 
   return (
-    <div className="rounded-lg cad-grid-subtle border border-[#E7E5E4] p-3 flex flex-col gap-2 shadow-xs">
+    <div className="rounded-lg cad-grid-subtle border border-warm-border p-3 flex flex-col gap-2 shadow-xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-[#FFFFFF] border border-[#E7E5E4]">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-md bg-surface border border-warm-border">
           {[
             { id: 'iso', label: '3D Iso' },
             { id: 'plan', label: 'Plan' },
@@ -323,8 +346,8 @@ export function CadMassingViewport({ project }) {
               onClick={() => handlePreset(item.id)}
               className={`px-2 py-0.5 rounded-sm font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
                 preset === item.id
-                  ? 'bg-[#C2410C] text-white'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
+                  ? 'bg-terracotta text-white'
+                  : 'text-warm-slate hover:text-charcoal'
               }`}
             >
               {item.label}
@@ -337,8 +360,8 @@ export function CadMassingViewport({ project }) {
           onClick={() => setShowSetbacks((prev) => !prev)}
           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-mono text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
             showSetbacks
-              ? 'bg-[#FFF7ED] border-[#C2410C] text-[#9A3412]'
-              : 'bg-[#FFFFFF] border-[#E7E5E4] text-[#57534E] hover:text-[#1C1917]'
+              ? 'bg-terracotta-soft border-terracotta text-terracotta-hover'
+              : 'bg-surface border-warm-border text-warm-slate hover:text-charcoal'
           }`}
         >
           <span>Setbacks</span>
@@ -368,16 +391,16 @@ export function CadMassingViewport({ project }) {
             />
           ))}
         </svg>
-        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-[#57534E]">
+        <span className="pointer-events-none absolute bottom-1 right-1 font-mono text-[10px] text-warm-slate">
           Drag to orbit · {Math.round(((yaw % 360) + 360) % 360)}°
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E7E5E4]">
-        <span className="font-mono text-[12px] text-[#1C1917] tabular-nums">
+      <div className="flex items-center justify-between gap-2 pt-1 border-t border-warm-border">
+        <span className="font-mono text-[12px] text-charcoal tabular-nums">
           {project.plotSize} · {project.totalSqFt.toLocaleString()} Sq.Ft
         </span>
-        <span className="font-mono text-[12px] text-[#C2410C] font-medium whitespace-nowrap">
+        <span className="font-mono text-[12px] text-terracotta font-medium whitespace-nowrap">
           {project.floors} · {project.roofStyle}
         </span>
       </div>
